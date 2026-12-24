@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kite",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Static files are served free and never touch the Worker. Only /api/* runs code.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "FAMILY", "class_name": "Family" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Family"] }],
+  // No request logs: this app carries a family's private words.
+  "observability": { "enabled": false }
+  // One secret is needed before first use:  npx wrangler secret put SETUP_CODE
+}

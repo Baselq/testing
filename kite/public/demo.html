@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kite family app</title>
+<meta name="claude:search" content="Clickable prototype of Kite, a family app with a door for parents, one for an older child and one for a preschooler. Switch between people, act as one and watch it appear for another. Shared moments become bows on a kite's tail over a bright sky. Also: parenting app demo, family dashboard mock-up, pocket money jars.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<style>
+body{display:flex;flex-direction:column;background:var(--soft)}
+#bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 14px;background:var(--ink);color:var(--bg);font-size:14px}
+#bar b{font:700 20px "Baloo 2",sans-serif}#bar span{flex:1 1 200px}#bar button{background:none;color:inherit;text-decoration:underline;padding:4px 8px;min-height:44px}
+#stage{flex:1;min-height:0;display:flex;gap:clamp(16px,3vw,44px);justify-content:center;align-items:center;padding:14px}
+.dev{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}.dev>div:last-child{flex:1;min-height:0;border:10px solid #14202e;border-radius:44px;overflow:hidden}
+.dev:first-child{flex:0 1 400px}.dev:last-child{flex:0 1 800px}.dev:last-child>div:last-child{border-radius:30px}
+.pick{display:flex;gap:6px;justify-content:center}.pick button{background:var(--bg);padding:6px 16px}.pick [aria-pressed=true]{background:var(--act);color:var(--on)}
+@media(max-width:999px){.dev:last-child{display:none}.dev:first-child{flex:1 1 auto;max-width:820px}#stage{padding:8px 0 0}.dev>div:last-child{border:0;border-radius:0}.pick button{padding:6px 14px}#bar span{display:none}#bar{justify-content:space-between;padding-block:2px}}
+</style>
+</head>
+<body>
+<div id="bar"><b>Kite</b><span>Prototype with an invented family. Do something as one person, then look as another.</span><button type="button" id="reset">Start over</button></div>
+<div id="stage"><div class="dev"><div class="pick" id="pick-a"></div><div id="door-a"></div></div><div class="dev"><div class="pick" id="pick-b"></div><div id="door-b"></div></div></div>
+<script type="module">
+import { Door } from './app.js';
+import { DemoStore } from './store.js';
+import { seed } from './demo-data.js';
+const store = new DemoStore(seed), wide = matchMedia('(min-width:1000px)');
+const label = (m) => store.full.names[m];
+const setup = (el, pick, options, me) => {
+  const door = new Door(document.getElementById(el), store, me), bar = document.getElementById(pick);
+  const draw = () => { bar.innerHTML = ''; for (const m of options()) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label(m); b.setAttribute('aria-pressed', m === door.me); b.onclick = () => { door.become(m); draw(); }; bar.append(b); } };
+  store.subscribe(draw); draw(); return { door, draw };
+};
+const a = setup('door-a', 'pick-a', () => (wide.matches ? ['p1', 'p2'] : ['p1', 'p2', 'big', 'little']), 'p1');
+const b = setup('door-b', 'pick-b', () => ['big', 'little'], 'big');
+wide.onchange = () => { if (wide.matches && !['p1', 'p2'].includes(a.door.me)) a.door.become('p1'); a.draw(); };
+document.getElementById('reset').onclick = () => { store.reset(); a.door.become(a.door.me); b.door.become(b.door.me); };
+</script>
+</body>
+</html>
