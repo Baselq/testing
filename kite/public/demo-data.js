@@ -31,7 +31,7 @@ export function seed(now) {
   const soon = new Date(now + 50 * 6e4); if (dayKey(soon) === dayKey(now)) add(0.03, 'p2', 'next.set', { date: dayKey(now), what: 'Lunch out', time: `${String(soon.getHours()).padStart(2, '0')}:${String(Math.floor(soon.getMinutes() / 5) * 5).padStart(2, '0')}` });
   const day = (n) => dayKey(now + n * DAY);
   add(2.1, 'big', 'outfit.set', { date: day(-2), wear: { top: 'hoodie-blue', bottom: 'jeans-navy', shoes: 'trainers-white' } }); add(1.1, 'big', 'outfit.set', { date: day(-1), wear: { top: 'dress-lilac', shoes: 'flats-white' } });
-  add(0.5, 'big', 'outfit.set', { date: day(0), wear: { top: 'cardigan-cream', bottom: 'skirt-brown', shoes: 'boots-brown' } }); add(0.15, 'big', 'outfit.set', { date: day(1), wear: { top: 'blouse-white', bottom: 'skirt-pink', shoes: 'flats-red', extra: 'bow-red' } });
+  add(0.5, 'big', 'outfit.set', { date: day(0), wear: { top: 'cardigan-cream', bottom: 'skirt-brown', shoes: 'boots-brown' } }); add(0.15, 'big', 'outfit.set', { date: day(1), wear: { top: 'collar-white', bottom: 'skirt-pink-gingham', shoes: 'mary-black', extra: 'bow-pink' } });
   add(3, 'big', 'test.added', { subject: 'Maths', date: day(2) }); add(3, 'big', 'test.added', { subject: 'Science', date: day(6) });
   add(1.2, 'big', 'study.done', { subject: 'Science', mins: 15, stuck: 'Plants make sugar from light, which is basically baking' });
   add(8, 'big', 'wish.added', { what: 'Vitamin C face serum', amount: 6500, skin: true }); add(2, 'big', 'wish.added', { what: 'Satin hair bows', amount: 1200 });

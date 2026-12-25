@@ -1,6 +1,6 @@
-import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, LEAVE } from './core.js';
+import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, snugNow, LEAVE } from './core.js';
 import { SPARKS } from './sparks.js';
-import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS } from './art.js';
+import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS, PATTERNS, STYLES } from './art.js';
 import { play } from './sound.js';
 import { roundsFor } from './games.js';
 import { api } from './store.js';
@@ -70,7 +70,7 @@ export class Door {
     const news = this.news();
     const scroller = this.root.querySelector('main'), top = scroller?.dataset.tab === this.tab ? scroller.scrollTop : 0;
     if (this.role === 'little') this.follow();
-    const page = this.kid ? this.littlePage() + (this.handed ? btn('hand-back', `${icon('close')}<span class="hide">Back to my side</span>`, 'lout') : '') : `<main data-tab="${this.tab}">${this[this.role + '_' + this.tab]()}</main><nav aria-label="Main">${TABS[this.role].map(([id, t, i]) => `<button type="button" data-do="tab:${id}" ${id === this.tab ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
+    const page = this.kid ? this.littlePage() + (this.handed ? `<button type="button" class="lout" aria-label="Grown-ups: hold to go back to your side">${icon('close')}<small>Hold</small></button>` : '') : `<main data-tab="${this.tab}">${this[this.role + '_' + this.tab]()}</main><nav aria-label="Main">${TABS[this.role].map(([id, t, i]) => `<button type="button" data-do="tab:${id}" ${id === this.tab ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></button>`).join('')}</nav>`;
     const html = page + (this.sheet ? `<div class="veil" data-do="close"></div><section class="sheet" role="dialog" aria-modal="true"><button type="button" class="x" data-do="close" aria-label="Close">${icon('close')}</button>${this['sheet_' + this.sheet[0]](this.sheet[1])}</section>` : '') + '<p class="toast" role="status"></p>';
     this.root.className = `door for-${this.kid ? 'little' : this.role} on-${this.kid ? this.little : this.tab} look-${this.look()}`;
     // Same picture as before: leave the page alone, so a message or a moving kite is not cut short by a sync.
@@ -164,6 +164,7 @@ export class Door {
   caught(tugs) {
     const s = this.s, since = Date.now() - DAY, recent = (x) => x.at > since, out = [], who = (m) => esc(s.names[m]), n = this.today();
     if (n) out.push(`${esc(n.what)} at ${n.time}. ${s.ready === n.date ? `${who('big')} is ready` : `${who('big')} knows`}`);
+    const sn = snugNow(s, Date.now()); if (sn) out.push(`Snuggle with ${who('big')} at ${sn.time}, before the evening runs out`);
     if (tugs.length) out.push(`${tugs.join(' and ')} tugged the string. Tap the kite to say hello back`);
     if (!n && s.ready === dayKey(Date.now())) out.push(`${who('big')} said “I’m ready”`);
     const pr = s.promises.find((p) => p.by === this.me && !p.kept); if (pr) out.push(`You promised ${who(pr.to)}: “${esc(pr.text)}”`);
@@ -176,6 +177,7 @@ export class Door {
     const s = this.s, f = this.f, b = s.auto.bed, n = s.auto.next, school = s.home?.day === 5 ? [0, 1, 2, 3, 4] : [1, 2, 3, 4, 5]; f.adays ??= n?.days ?? school;
     return `<h2 tabindex="-1">Set once</h2><p>Kite does these by itself, so nobody has to remember. Leave a time empty to switch it off.</p><form data-do="auto">
       <h3>Bedtime for ${esc(s.names.little)}</h3><label>Every night at<input id="${this.me}-ab" type="time" name="abed" value="${esc(f.abed ?? b?.time)}"></label><p class="quiet">The lights go down at that time on any screen where Kite is open for ${esc(s.names.little)}. To make it earlier, move it by about 15 minutes every few nights and keep the morning fixed.</p>
+      <h3>Snuggle with ${esc(s.names.big)}</h3><label>Every night at<input id="${this.me}-as" type="time" name="asnug" value="${esc(f.asnug ?? s.auto.snug?.time)}"></label><p class="quiet">Ten minutes with its own time, so it does not depend on how late it gets. It is not a prize.</p>
       <h3>After school for ${esc(s.names.big)}</h3><label>What comes next<input id="${this.me}-aw" name="awhat" maxlength="60" placeholder="Lunch together" value="${esc(f.awhat ?? n?.what)}"></label><label>At<input id="${this.me}-an" type="time" name="anext" value="${esc(f.anext ?? n?.time)}"></label>
       <div class="chips" role="group" aria-label="Which days">${DAYS.map((d, i) => `<button type="button" aria-pressed="${f.adays.includes(i)}" data-do="aday:${i}">${d.slice(0, 3)}</button>`).join('')}</div><button class="main">Save</button></form>`;
   }
@@ -244,6 +246,7 @@ export class Door {
     return `<header class="hero">${this.sky({ w: 640, h: 380, show: 18 })}<h1>${esc(s.names.big)}’s sky</h1>${btn('sheet:mine', icon('gear'), 'gear')}</header>
     ${s.moment?.kind === 'go' && momentNow(s, Date.now()) ? `<p class="nextup"><b>Leaving at ${clock(s.moment.at + LEAVE)}</b><span>${esc(s.names[s.moment.by])} says five minutes. Shoes, bag, whatever you need.</span></p>` : ''}
     ${this.today() && s.ready !== dayKey(Date.now()) ? `<button type="button" class="nextup" data-do="tab:day"><b>${esc(this.today().what)}</b><span>${this.today().time}, ${wait(until(this.today()))}. Get ready</span></button>` : ''}
+    ${snugNow(s, Date.now()) ? `<p class="snug"><b>Snuggle at ${snugNow(s, Date.now()).time}</b><span>Ten minutes, big bed, before yours. Pyjamas first and it starts on time.</span></p>` : ''}
     <div class="cols"><section><h2>It’s your turn to choose</h2><p>Tap a card or write your own. They see it straight away.</p><div class="cards">${this.cards()}</div>
       ${chips('to2', [...PARENTS, 'little'].map((p) => [p, s.names[p]]), this.f.to2 || 'p1', 'Who to invite')}
       <form data-do="invite"><label class="hide" for="big-inv">What do you want to do?</label><input id="big-inv" name="invite" maxlength="200" placeholder="What do you want to do together?" value="${esc(this.f.invite)}"><div class="row"><button class="main">Invite</button>${btn('idea-big', 'Give me an idea')}</div></form>
@@ -266,11 +269,12 @@ export class Door {
     return `<header class="top"><h1>My day</h1><p>A little ready now, and the rest is easy.</p></header>
     ${this.landing()}
     <div class="cols"><section class="wearing"><h2>What I’m wearing</h2>${chips('when', [['tomorrow', 'Tomorrow'], ['today', 'Today']], f.when || 'tomorrow', 'Which day')}
-      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => wear[k] === undefined && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${wear[k] ? ': ' + wear[k].replace('-', ', ') : ', empty'}">${wear[k] ? garment(wear[k]) : `<span>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extra' }[k]}</span>`}</button>`).join('')}</div>
-      <div class="closet" role="group" aria-label="Choose">${CLOTHES[slot].map((g) => `<button type="button" data-do="wear:${g}" aria-pressed="${wear[slot]?.startsWith(g + '-') || false}" aria-label="${g}">${garment(g + '-' + f.col)}</button>`).join('')}</div>
+      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => wear[k] === undefined && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${wear[k] ? ': ' + (wear[k].startsWith('mine:') ? 'my own' : wear[k].replaceAll('-', ', ')) : ', empty'}">${wear[k] ? this.wearing(wear[k]) : `<span>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extra' }[k]}</span>`}</button>`).join('')}</div>
+      <div class="closet" role="group" aria-label="Choose"><label class="addpiece">${icon('camera')}<span>Mine</span><input type="file" name="piece" accept="image/*"></label>${s.pieces.filter((p) => p.slot === slot).reverse().map((p) => `<button type="button" data-do="own:${p.photo}" aria-pressed="${wear[slot] === 'mine:' + p.photo}" aria-label="My own">${this.wearing('mine:' + p.photo)}</button>`).join('')}${CLOTHES[slot].map((g) => `<button type="button" data-do="wear:${g}" aria-pressed="${wear[slot]?.startsWith(g + '-') || false}" aria-label="${g}">${garment(g + '-' + f.col + (['top', 'bottom'].includes(slot) && f.pat ? '-' + f.pat : ''))}</button>`).join('')}</div>
       <div class="dyes" role="group" aria-label="Colour">${Object.entries(COLOURS).map(([c, [a]]) => `<button type="button" data-do="dye:${c}" aria-pressed="${f.col === c}" aria-label="${c}" style="--d:${a}"></button>`).join('')}</div>
-      <div class="row">${btn('outfit', saved && !f.wear ? 'Laid out' : 'Lay it out', saved && !f.wear ? '' : 'main')}${btn('surprise', 'Surprise me')}</div>${this.week()}
-      <p class="quiet">Only you see your outfits. Drawings, not photos.</p></section>
+      ${['top', 'bottom'].includes(slot) ? `<div class="chips" role="group" aria-label="Pattern">${Object.keys(PATTERNS).map((p) => `<button type="button" data-do="pattern:${p}" aria-pressed="${(f.pat || 'plain') === p}">${p}</button>`).join('')}</div>` : ''}
+      <div class="row">${btn('outfit', saved && !f.wear ? 'Laid out' : 'Lay it out', saved && !f.wear ? '' : 'main')}${wear[slot]?.startsWith('mine:') ? btn('unpiece:' + wear[slot].slice(5), 'Delete this photo', 'link') : ''}</div><div class="chips moods" role="group" aria-label="Show me a look">${Object.keys(STYLES).map((x) => btn('style:' + x, x)).join('')}</div>${this.week()}
+      <p class="quiet">Only you see your outfits. For your own clothes, lay the piece flat: just the clothes, nobody in the photo.</p></section>
     <section><h2>One short go at school</h2>${study}
       ${st.soon.length ? `<h3 class="gap">Coming up</h3><ul class="list plain">${st.soon.slice(0, 5).map((x) => `<li><div><p><b>${esc(x.subject)}</b> ${inDays(x.left)}</p></div>${btn('take:' + x.id, 'Remove')}</li>`).join('')}</ul>` : ''}
       <div class="row gap">${btn('sheet:test', icon('plus') + 'Add a test')}</div><p class="quiet">Your parents see tests you add and sessions you finish. Kite never asks for marks.</p></section></div>`;
@@ -281,12 +285,14 @@ export class Door {
     const s = this.s, key = dayKey(Date.now()), n = this.today(), o = s.outfits[key], done = this.ticks(), all = s.steps.every((x) => done.includes(x));
     if (s.ready === key) return `<section class="land"><h2>You’re ready</h2><p>${n ? `${esc(n.what)} at ${n.time}.` : 'The rest of the afternoon is yours.'}</p></section>`;
     return `<section class="land"><h2>${n ? esc(n.what) : 'Home from school'}</h2><p>${n ? `${n.time}, ${wait(until(n))}. ${esc(s.names[n.by])} is looking forward to it.` : 'Five minutes first, then the sofa.'}</p>
-      <div class="landin">${o ? `<div class="mini" aria-label="Today’s outfit">${Object.keys(CLOTHES).filter((k) => o.wear[k]).map((k) => garment(o.wear[k])).join('')}</div>` : ''}<ul class="steps2">${s.steps.map((x, i) => `<li><button type="button" data-do="step:${i}" aria-pressed="${done.includes(x)}"><i>${done.includes(x) ? '✓' : ''}</i>${esc(x)}</button></li>`).join('')}</ul></div>
+      <div class="landin">${o ? `<div class="mini" aria-label="Today’s outfit">${Object.keys(CLOTHES).filter((k) => o.wear[k]).map((k) => this.wearing(o.wear[k])).join('')}</div>` : ''}<ul class="steps2">${s.steps.map((x, i) => `<li><button type="button" data-do="step:${i}" aria-pressed="${done.includes(x)}"><i>${done.includes(x) ? '✓' : ''}</i>${esc(x)}</button></li>`).join('')}</ul></div>
       <div class="row">${btn('ready', 'I’m ready', all ? 'main' : '')}${btn('sheet:steps', 'Change my steps', 'link')}</div></section>`;
   }
   sheet_steps() { const v = this.f.steps ?? this.s.steps.join('\n'); return `<h2 tabindex="-1">My steps</h2><p>Your list, your order. One on each line, five at most.</p><form data-do="steps"><textarea id="big-steps" name="steps" rows="5" aria-label="My steps">${esc(v)}</textarea><button class="main">Save</button></form>`; }
   sheet_next() { return `<h2 tabindex="-1">What’s next today?</h2><p>Give ${esc(this.s.names.big)} something to get ready for. Excitement works better than reminders.</p><form data-do="next-save"><div class="chips">${['Lunch out', 'Café', 'Visiting family', 'Mall', 'Lunch at home'].map((x) => btn('next-what:' + x, x)).join('')}</div><label>What<input id="${this.me}-nw" name="nwhat" maxlength="60" autocomplete="off" value="${esc(this.f.nwhat)}"></label><label>When<input id="${this.me}-nt" name="ntime" type="time" value="${esc(this.f.ntime)}"></label><button class="main">Tell ${esc(this.s.names.big)}</button></form>`; }
-  week() { const days = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() + (i - 3) * DAY)); if (!days.some((d) => this.s.outfits[d])) return ''; return `<div class="week" aria-label="This week">${days.map((d) => { const o = this.s.outfits[d]; return `<div class="${d === this.target() ? 'on' : ''}"><small>${new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}</small>${o ? Object.keys(CLOTHES).filter((k) => o.wear[k] && k !== 'extra').map((k) => garment(o.wear[k])).join('') : ''}</div>`; }).join('')}</div>`; }
+  /** A drawn piece, or a photo of something she really owns. */
+  wearing(v) { if (!v.startsWith('mine:')) return garment(v); const id = v.slice(5), u = this.s.pieces.some((p) => p.photo === id) && this.store.photoUrl(id); return u ? `<img class="piece" alt="" src="${esc(u)}">` : garment('tee-white'); }
+  week() { const days = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() + (i - 3) * DAY)); if (!days.some((d) => this.s.outfits[d])) return ''; return `<div class="week" aria-label="This week">${days.map((d) => { const o = this.s.outfits[d]; return `<div class="${d === this.target() ? 'on' : ''}"><small>${new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}</small>${o ? Object.keys(CLOTHES).filter((k) => o.wear[k] && k !== 'extra').map((k) => this.wearing(o.wear[k])).join('') : ''}</div>`; }).join('')}</div>`; }
   timer(v) { try { if (v === null) localStorage.removeItem('kite.timer'); else if (v) localStorage.setItem('kite.timer', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('kite.timer')) || this.t0 || null; } catch { /* memory only */ } this.t0 = v || null; return this.t0; }
   clock(t) { const left = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
   tick() {
@@ -343,7 +349,15 @@ export class Door {
   /** One thing from the world he loves, one thing any child can do. They change every day. */
   choices() { const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / DAY), own = WORLD[this.s.looks.little] || [], a = own.length ? own[day % own.length] : EVERYONE[(day + 3) % 6]; return [a, EVERYONE[day % 6]]; }
   worldIcon() { return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1 29 15H11Z" fill="#e8432a"/><circle cx="10" cy="28" r="9" fill="#ffc52e"/><rect x="22" y="20" width="16" height="16" rx="3" fill="#0f8f86"/></svg>'; }
+  /** Back to the parent's side takes a hold, so a small finger cannot get there. */
+  wireOut() {
+    const b = this.root.querySelector('.lout'); if (!b) return; let t;
+    const out = () => { this.handed = false; this.f.picked = null; this.draw(); }, down = () => { b.classList.add('on'); t = setTimeout(out, 1500); }, up = () => { b.classList.remove('on'); clearTimeout(t); };
+    b.addEventListener('pointerdown', down); for (const x of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(x, up); b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat && down()); b.addEventListener('keyup', up);
+  }
   wireHold() {
+    this.wireOut();
     const b = this.root.querySelector('.hold'); if (!b) return; let t;
     const down = () => { b.classList.add('on'); t = setTimeout(() => { const asleep = this.little === 'bed'; this.little = this.f.picked ? 'five' : 'home'; if (asleep) this.handed = false; this.draw(); if (this.little === 'five') this.speak('You did it! High five!'); }, 1500); }, up = () => { b.classList.remove('on'); clearTimeout(t); };
     b.addEventListener('pointerdown', down); for (const x of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(x, up);
@@ -402,11 +416,13 @@ export class Door {
     const s = this.s;
     return `<h2 tabindex="-1">Our family</h2><form data-do="names">${this.nameFields()}${this.homeFields()}<button class="main">Save</button></form>
     <h3>Where ${esc(s.names.little)} is now</h3><p class="quiet">You know better than a birthday does. It changes what the games ask.</p><div class="chips">${[[1, 'Colours, one thing at a time'], [2, 'Counting, two things at once'], [3, 'First letters']].map(([n, l]) => `<button type="button" aria-pressed="${s.grow === n}" data-do="grow:${n}">${l}</button>`).join('')}</div>
-    ${this.store.live ? `<h3>Add a device</h3><p>Open Kite on it and type this code within ten minutes.</p><div class="chips">${Object.keys(MEMBERS).map((m) => btn('code:' + m, esc(s.names[m]))).join('')}</div>${this.f.code ? `<p class="code">${esc(this.f.code)}</p>` : ''}<h3>Devices</h3><ul class="list plain">${(this.f.devices || []).map((d) => `<li><div><span>${esc(d.name)}</span><p>${esc(s.names[d.member])}</p></div>${btn('unpair:' + d.id, 'Remove')}</li>`).join('')}</ul><p><a href="/api/export">Download everything you can see</a></p>` : ''}`;
+    ${this.store.live ? `<h3>Add a device</h3><p>Open Kite on it and type this code within ten minutes.</p><div class="chips">${Object.keys(MEMBERS).map((m) => btn('code:' + m, esc(s.names[m]))).join('')}</div>${this.f.code ? `<p class="code">${esc(this.f.code)}</p>` : ''}<h3>Devices</h3><ul class="list plain">${(this.f.devices || []).map((d) => `<li><div><span>${esc(d.name)}</span><p>${esc(s.names[d.member])}</p></div>${btn('unpair:' + d.id, 'Remove')}</li>`).join('')}</ul><h3>Siri and automations</h3><p>Make a button for the iPhone Shortcuts app, then say “Hey Siri, pit stop” with your hands full, or let it run at a set time.</p>${this.f.key ? `<ol class="plainol"><li>In Shortcuts, tap +, add <b>Get Contents of URL</b>.</li><li>Paste one of these and set Method to <b>POST</b>.</li><li>Name it “Pit stop”, “Leaving in five” or “Bedtime”.</li></ol><div class="row">${[['go', 'Leaving'], ['pit', 'Pit stop'], ['bed', 'Bedtime']].map(([k, l]) => btn('copy:' + k, `Copy ${l}`)).join('')}</div><p class="quiet">Whoever has the address can press the button, and nothing else. A new button switches the old one off.</p>` : btn('button', 'Make my button')}<p><a href="/api/export">Download everything you can see</a></p>` : ''}`;
   }
 
   // ---------- what the buttons do ----------
-  async photo(input) { const f = input.files[0]; if (!f) return; try { this.f.photo = await this.store.addPhoto(f); } catch { this.say('That photo could not be added. Try another one.'); } this.draw(); }
+  async photo(input) { const f = input.files[0]; if (!f) return;
+    if (input.name === 'piece') { const slot = this.f.occ; try { const id = await this.store.addPhoto(f); if (this.send('piece.added', { slot, photo: id })) { this.f.wear = { ...(this.f.wear || this.s.outfits[this.target()]?.wear), [slot]: 'mine:' + id }; this.draw(); } } catch { this.say('That photo could not be added. Try another one.'); } return; }
+    try { this.f.photo = await this.store.addPhoto(f); } catch { this.say('That photo could not be added. Try another one.'); } this.draw(); }
   run(what, el) {
     const cut = what.indexOf(':'), act = cut < 0 ? what : what.slice(0, cut), arg = cut < 0 ? '' : what.slice(cut + 1), f = this.f, clear = (...k) => { k.forEach((x) => delete f[x]); this.html = null; };
     const amount = (k) => cents(f[k]);
@@ -449,9 +465,12 @@ export class Door {
       'loves-save': () => { if (arg === 'big' && !this.s.looks.big) this.send('look.set', { member: 'big', look: 'ribbon' }); if (this.send('loves.set', { member: arg, loves: f.loves || [] })) { clear('loves', 'own'); this.close(); this.flyIn(); } },
       card: () => { const c = spark(arg); if (this.send('invite.sent', { to: PARENTS.includes(f.to2) ? f.to2 : 'p1', text: c.title })) { play('tie'); this.say(`${this.s.names[PARENTS.includes(f.to2) ? f.to2 : 'p1']} has your invitation.`); } },
       start: () => { f.ask = arg; this.draw(); const a = this.root.querySelector('#big-ask'); a.focus(); a.setSelectionRange(arg.length, arg.length); },
-      wear: () => { const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; f.wear = { ...cur, [f.occ]: `${arg}-${f.col}` }; if (arg === 'dress') delete f.wear.bottom; this.draw(); },
-      dye: () => { f.col = arg; const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; if (cur[f.occ]) f.wear = { ...cur, [f.occ]: cur[f.occ].split('-')[0] + '-' + arg }; this.draw(); },
-      surprise: () => { const any = (a) => a[Math.floor(Math.random() * a.length)], set = any([['white', 'pink', 'cream'], ['cream', 'brown', 'white'], ['blue', 'white', 'navy'], ['lilac', 'white', 'pink'], ['red', 'cream', 'black'], ['green', 'cream', 'brown']]); const top = any(CLOTHES.top.filter((x) => x !== 'uniform')); f.wear = { top: `${top}-${set[0]}`, ...(top === 'dress' ? {} : { bottom: `${any(CLOTHES.bottom)}-${set[1]}` }), shoes: `${any(CLOTHES.shoes)}-${set[2]}`, extra: `${any(CLOTHES.extra)}-${any(set)}` }; this.draw(); },
+      wear: () => { const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; f.wear = { ...cur, [f.occ]: `${arg}-${f.col}${['top', 'bottom'].includes(f.occ) && f.pat && f.pat !== 'plain' ? '-' + f.pat : ''}` }; if (arg === 'dress') delete f.wear.bottom; this.draw(); },
+      dye: () => { f.col = arg; const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; if (cur[f.occ] && !cur[f.occ].startsWith('mine:')) { const [g, , p] = cur[f.occ].split('-'); f.wear = { ...cur, [f.occ]: [g, arg, p].filter(Boolean).join('-') }; } this.draw(); },
+      style: () => { const all = STYLES[arg]; f.sty = f.sty?.[0] === arg ? [arg, (f.sty[1] + 1) % all.length] : [arg, 0]; f.wear = { ...all[f.sty[1]] }; play('tug'); this.draw(); },
+      pattern: () => { f.pat = arg; const cur = f.wear || this.s.outfits[this.target()]?.wear || {}, v = cur[f.occ]; if (v && !v.startsWith('mine:')) f.wear = { ...cur, [f.occ]: v.split('-').slice(0, 2).join('-') + (arg === 'plain' ? '' : '-' + arg) }; this.draw(); },
+      own: () => { f.wear = { ...(f.wear || this.s.outfits[this.target()]?.wear), [f.occ]: 'mine:' + arg }; this.draw(); },
+      unpiece: () => { const p = this.s.pieces.find((x) => x.photo === arg); if (p && this.send('removed', { id: p.id }, 'Deleted.')) { if (f.wear) { delete f.wear[f.occ]; } this.draw(); } },
       outfit: () => { const w = f.wear || this.s.outfits[this.target()]?.wear; if (!w || !Object.keys(w).length) return this.say('Tap something to wear first.'); if (this.send('outfit.set', { date: this.target(), wear: w })) { clear('wear'); this.draw(); play('tie'); this.say('Laid out. One less thing in the morning.'); } },
       step: () => { const x = this.s.steps[+arg], t = this.ticks(); this.ticks(t.includes(x) ? t.filter((y) => y !== x) : [...t, x]); if (!t.includes(x)) play('tug'); this.draw(); },
       ready: () => { if (this.send('ready.said', { date: dayKey(Date.now()) })) { play('tie'); this.say('They know. Nice one.'); } },
@@ -468,6 +487,8 @@ export class Door {
       names: () => { for (const m of Object.keys(MEMBERS)) { const v = (f['n-' + m] ?? this.s.names[m]).trim(); if (v !== this.s.names[m] && !this.send('member.named', { member: m, name: v })) return; clear('n-' + m); } if (this.saveHome()) { clear('currency', 'day'); this.close(); } },
       settings: () => { clear('code'); this.open('settings'); if (this.store.live) this.devices(); },
       code: async () => { try { const { code } = await api('POST', '/api/pair-code', { member: arg }); f.code = code.slice(0, 4) + ' ' + code.slice(4); this.draw(); } catch (e) { this.say(e.message); } },
+      button: async () => { try { f.key = (await api('POST', '/api/button', {})).key; this.draw(); } catch (e) { this.say(e.message); } },
+      copy: async () => { try { await navigator.clipboard.writeText(`${location.origin}/api/press/${arg}/${f.key}`); this.say('Copied. Paste it in Shortcuts.'); } catch { this.say('Copying did not work here. Try in Safari.'); } },
       unpair: async () => { try { await api('POST', '/api/devices/remove', { id: arg }); this.devices(); } catch (e) { this.say(e.message); } },
       l: () => { this.little = arg; f.mem = 0; this.draw(); if (arg === 'tail') this.readMem(); if (arg === 'play') this.speak(this.choices().map((x) => spark(x).title).join('? Or: ') + '?'); if (arg === 'feel') this.speak('How do you feel?'); if (arg === 'world') this.speak('Pick your world!'); },
       mem: () => { f.mem++; this.draw(); this.readMem(); },
@@ -475,15 +496,16 @@ export class Door {
       'say-quest': () => { play('tug'); this.speak(`Find ${this.quest()[0]}!`); },
       got: () => { f.round++; play('tie'); if (f.round < 3) { this.draw(); this.speak(`You found it! Now find ${this.quest()[0]}!`); } else { f.picked = 'find'; this.little = 'sleep'; if (!this.handed) this.send('pick.made', { spark: 'find' }); this.draw(); this.speak(`You found them all! Go and show ${this.s.names.p1} or ${this.s.names.p2}.`); } },
       moment: () => { if (this.send('moment.set', { kind: arg }) && arg !== 'none') { play('tug'); this.say(arg === 'go' ? 'Both children know. Five minutes.' : `On ${this.s.names.little}’s iPad, if Kite is open there.`); } },
-      hand: () => { this.handed = true; if (arg) this.begin(arg); else this.little = 'home'; this.draw(); }, 'hand-back': () => { this.handed = false; f.picked = null; this.draw(); },
+      hand: () => { this.handed = true; if (arg) this.begin(arg); else this.little = 'home'; this.draw(); },
       'scene-pick': () => { const [id, how] = arg.split(':'); f.picked = id; this.little = 'sleep'; play(how || 'tie'); if (!this.handed) this.send('pick.made', { spark: id }); this.draw(); this.speak(id === 'pit' ? `Go, go, go! Find ${this.s.names.p1} or ${this.s.names.p2}!` : 'Shoes on!'); },
       'bed-next': () => { f.bed = (f.bed || 0) + 1; this.draw(); this.speak(NIGHT[f.bed] ? `Well done. Now, ${NIGHT[f.bed][1]}.` : `Goodnight, ${this.s.names.little}.`); },
       aday: () => { const i = +arg; f.adays = f.adays.includes(i) ? f.adays.filter((x) => x !== i) : [...f.adays, i].sort(); this.draw(); },
       auto: () => {
         const b = this.s.auto.bed, n = this.s.auto.next, bt = f.abed ?? b?.time ?? '', nt = f.anext ?? n?.time ?? '', w = (f.awhat ?? n?.what ?? '').trim();
         if (bt !== (b?.time ?? '') && !this.send('auto.set', { kind: 'bed', time: bt, days: [0, 1, 2, 3, 4, 5, 6] })) return;
+        const sg = f.asnug ?? this.s.auto.snug?.time ?? ''; if (sg !== (this.s.auto.snug?.time ?? '') && !this.send('auto.set', { kind: 'snug', time: sg, days: [0, 1, 2, 3, 4, 5, 6] })) return;
         if ((nt || n) && (nt !== n?.time || w !== n?.what || String(f.adays) !== String(n?.days)) && !this.send('auto.set', { kind: 'next', time: nt, days: f.adays, ...(w ? { what: w } : {}) })) return;
-        clear('abed', 'anext', 'awhat', 'adays'); this.close(); this.say('Done. It runs by itself now.');
+        clear('asnug', 'abed', 'anext', 'awhat', 'adays'); this.close(); this.say('Done. It runs by itself now.');
       },
       grow: () => { if (+arg !== this.s.grow && this.send('grow.set', { step: +arg })) this.say('Changed.'); },
       five: () => {

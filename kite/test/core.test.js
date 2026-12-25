@@ -175,3 +175,15 @@ test('set once: bedtime comes every night by itself, can be stopped, and a one-o
   go(s, 'p2', 'next.set', { date: '2026-03-02', time: '15:00', what: 'Mall' }); assert.equal(nextToday(s, at('12:00')).what, 'Mall');
   go(s, 'p1', 'auto.set', { kind: 'bed', time: '', days: [] }); assert.equal(s.auto.bed, undefined);
 });
+
+import * as art from '../public/art.js';
+test('every garment, colour, pattern and whole look can be drawn and saved', () => {
+  const s = emptyState();
+  for (const looks of Object.values(art.STYLES)) for (const wear of looks) { assert.equal(go(s, 'big', 'outfit.set', { date: '2026-03-03', wear }).no, null); for (const v of Object.values(wear)) { const [g, c, p = 'plain'] = v.split('-'); assert.ok(art.COLOURS[c] && p in art.PATTERNS && Object.values(art.CLOTHES).flat().includes(g), v); } }
+  for (const g of Object.values(art.CLOTHES).flat()) assert.match(art.garment(g + '-pink-gingham'), /<(path|g|circle)/, g);
+});
+test('snuggle time has its own place in the evening, and the little one is not told', async () => {
+  const { snugNow } = await import('../public/core.js'); const s = emptyState(), at = (t) => Date.parse('2026-03-02T' + t);
+  const e = go(s, 'p1', 'auto.set', { kind: 'snug', time: '20:30', days: [0, 1, 2, 3, 4, 5, 6] }).e; assert.deepEqual(['p1', 'p2', 'big', 'little'].filter((m) => canSee(e, s, m)), ['p1', 'p2', 'big']);
+  assert.equal(snugNow(s, at('16:00')), null); assert.equal(snugNow(s, at('20:00')).time, '20:30'); assert.equal(snugNow(s, at('21:30')), null);
+});

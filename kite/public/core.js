@@ -54,7 +54,7 @@ export const RULES = {
   // Set once, then it runs by itself: bedtime every night, or what there is to look forward to after school.
   'auto.set': {
     by: ['parent'],
-    ok: (d) => (!['bed', 'next'].includes(d.kind) && 'Unknown timing.') || (!/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(d.time) && 'What time?') || ((!Array.isArray(d.days) || new Set(d.days).size !== d.days.length || !d.days.every((x) => Number.isInteger(x) && x >= 0 && x <= 6)) && 'Pick the days.') || (d.kind === 'next' && d.time && !text(d.what, 60) && 'What is there to look forward to?'),
+    ok: (d) => (!['bed', 'next', 'snug'].includes(d.kind) && 'Unknown timing.') || (!/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(d.time) && 'What time?') || ((!Array.isArray(d.days) || new Set(d.days).size !== d.days.length || !d.days.every((x) => Number.isInteger(x) && x >= 0 && x <= 6)) && 'Pick the days.') || (d.kind === 'next' && d.time && !text(d.what, 60) && 'What is there to look forward to?'),
     sees: (e, s, m) => m !== (e.data.kind === 'bed' ? 'big' : 'little'),
   },
   // Interests are data, because they change. The older child owns hers; a parent keeps the little one's.
@@ -94,7 +94,13 @@ export const RULES = {
   // Tomorrow's outfit is a drawing of clothes, never a photo of her. It is hers alone.
   'outfit.set': {
     by: ['big'],
-    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 6 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^[a-z]{2,12}-[a-z]{2,10}$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 6 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^([a-z]{2,12}-[a-z]{2,10}(-[a-z]{2,10})?|mine:[a-z0-9-]{8,64})$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
+    sees: (e, s, m) => m === e.by,
+  },
+  // Her own clothes, photographed flat. Only she sees them.
+  'piece.added': {
+    by: ['big'],
+    ok: (d) => (!['top', 'bottom', 'shoes', 'extra'].includes(d.slot) && 'Which kind of thing is it?') || (!/^[a-z0-9-]{8,64}$/i.test(d.photo) && 'That photo did not upload.'),
     sees: (e, s, m) => m === e.by,
   },
   // Coming home: a parent says what there is to look forward to, she decides her own steps, and says when she is ready.
@@ -251,7 +257,7 @@ export const RULES = {
 };
 const ownsTaste = (member, by) => (member === 'big' && by === 'big') || (member === 'little' && isParent(by));
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v));
-const REMOVABLE = ['test.added', 'bow.added', 'ask.sent', 'invite.sent', 'promise.made', 'headsup.sent'];
+const REMOVABLE = ['piece.added', 'test.added', 'bow.added', 'ask.sent', 'invite.sent', 'promise.made', 'headsup.sent'];
 
 export function emptyState() {
   return {
@@ -259,7 +265,7 @@ export function emptyState() {
     bows: [], asks: [], invites: [], promises: [], headsups: [], feelings: [], picks: [],
     money: { unsorted: 0, spend: 0, save: 0, give: 0, requests: [], goal: null, log: [] },
     fund: { name: '', amount: 0, saved: 0 },
-    home: null, moment: null, hushed: 0, auto: {}, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
+    home: null, moment: null, hushed: 0, auto: {}, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, pieces: [], next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
     index: {}, // id -> { id, type, by, data }
   };
 }
@@ -278,6 +284,7 @@ export function apply(s, e) {
     case 'grow.set': s.grow = d.step; break;
     case 'tug.sent': s.tugs[e.by] = Math.max(e.at, s.tugs[e.by] || 0); break;
     case 'outfit.set': s.outfits[d.date] = { wear: d.wear, note: d.note || '' }; break;
+    case 'piece.added': s.pieces.push(item); break;
     case 'next.set': s.next = { date: d.date, time: d.time, what: d.what, by: e.by }; break;
     case 'steps.set': s.steps = d.steps.map((x) => x.trim()); break;
     case 'ready.said': s.ready = d.date; break;
@@ -306,7 +313,7 @@ export function apply(s, e) {
     case 'goal.set': s.money.goal = { name: d.name, amount: d.amount }; break;
     case 'fund.goal': s.fund.name = d.name; s.fund.amount = d.amount; break;
     case 'fund.added': s.fund.saved += d.amount; break;
-    case 'removed': for (const k of ['tests', 'bows', 'asks', 'invites', 'promises', 'headsups']) s[k] = s[k].filter((x) => x.id !== d.id); break;
+    case 'removed': for (const k of ['tests', 'pieces', 'bows', 'asks', 'invites', 'promises', 'headsups']) s[k] = s[k].filter((x) => x.id !== d.id); break;
   }
   return s;
 }
@@ -357,6 +364,8 @@ export function momentNow(s, now) {
   const a = autoToday(s, 'bed', now), at = a && atTime(now, a.time);
   return a && now >= at && now - at < LASTS.bed && s.hushed < at ? { id: 'auto-bed-' + dayKey(now), kind: 'bed', at, by: a.by } : null;
 }
+/** A few minutes that belong to one child, kept before the evening runs out. Shown from three hours before until half an hour after. */
+export function snugNow(s, now) { const a = autoToday(s, 'snug', now), at = a && atTime(now, a.time); return a && now > at - 3 * 3600e3 && now < at + 30 * 60e3 ? a : null; }
 /** What a parent said for today, or the usual thing for this day of the week. */
 export function nextToday(s, now) {
   const date = dayKey(now), a = autoToday(s, 'next', now);

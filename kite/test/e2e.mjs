@@ -91,6 +91,20 @@ try {
     await new Promise((r) => setTimeout(r, 400));
     assert.equal(a.got, 1); assert.equal(b.got, 0); a.close(); b.close();
   });
+  await step('a Siri button starts a moment and can do nothing else', async () => {
+    const press = (k, kind = 'pit', method = 'POST') => fetch(`${ORIGIN}/api/press/${kind}/${k}`, { method }); // no cookie, no origin, as Shortcuts sends it
+    for (const d of [big, little, stranger]) assert.notEqual((await d.call('POST', '/api/button', {})).status, 200);
+    const { key } = (await dad.call('POST', '/api/button', {})).body;
+    assert.equal((await press(key)).status, 200); assert.equal((await little.see()).at(-1).data.kind, 'pit'); assert.equal((await little.see()).at(-1).by, 'p2');
+    assert.equal((await press(key, 'pit', 'GET')).status, 404); assert.equal((await press('0'.repeat(64))).status, 404); assert.notEqual((await press(key, 'money')).status, 200);
+    assert.equal((await fetch(ORIGIN + '/api/sync', { headers: { cookie: '__Host-kite=' + key } })).status, 401);
+    await dad.call('POST', '/api/button', {}); assert.equal((await press(key)).status, 404);
+  });
+  await step('her own clothes are hers, and deleting one deletes the photo', async () => {
+    const jpg = new Uint8Array(400); jpg.set([0xff, 0xd8, 0xff, 0xe0]); const { id: photo } = (await big.call('POST', '/api/photos', jpg)).body;
+    const p = await big.send('piece.added', { slot: 'top', photo }); assert.ok(p.ok); assert.ok(!(await mum.see()).some((e) => e.type === 'piece.added'));
+    assert.ok((await big.send('outfit.set', { date: '2026-12-26', wear: { top: 'mine:' + photo } })).ok); await big.send('removed', { id: p.id }); assert.equal((await big.call('GET', '/api/photos/' + photo)).status, 404);
+  });
   await step('an unpaired device is locked out at once', async () => {
     const d = (await mum.call('GET', '/api/devices')).body.devices.find((x) => x.member === 'little');
     await mum.call('POST', '/api/devices/remove', { id: d.id });

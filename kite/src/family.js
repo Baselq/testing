@@ -25,6 +25,7 @@ export class Family extends DurableObject {
         CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, member TEXT NOT NULL, name TEXT NOT NULL, added INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, member TEXT NOT NULL, expires INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS tries (at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS buttons (member TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL);
         CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, by TEXT NOT NULL, at INTEGER NOT NULL, bytes BLOB NOT NULL);
       `);
     });
@@ -76,6 +77,19 @@ export class Family extends DurableObject {
     const gone = this.sql.exec('DELETE FROM devices WHERE id = ? RETURNING id', id).toArray().length > 0;
     for (const ws of this.ctx.getWebSockets(id)) ws.close(4001, 'unpaired');
     return gone;
+  }
+
+  /** One key per parent. Making a new one switches the old one off. */
+  async newButton(member) {
+    const key = newToken(), hashed = await hash(key);
+    this.sql.exec('INSERT OR REPLACE INTO buttons VALUES (?, ?)', member, hashed);
+    return key;
+  }
+  async press(key, kind) {
+    const who = this.sql.exec('SELECT member FROM buttons WHERE token = ?', await hash(key)).toArray()[0]?.member;
+    if (!who) return null;
+    const [r] = await this.write(who, [{ id: crypto.randomUUID(), at: Date.now(), type: 'moment.set', data: { kind } }]);
+    return r.ok ? { go: 'Leaving in five. The children can see it.', pit: 'Pit stop is on.', bed: 'Bedtime is on.', none: 'Stopped.' }[kind] : null;
   }
 
   // ---- events ----

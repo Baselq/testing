@@ -20,6 +20,12 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), route = `${req.method} ${url.pathname}`;
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    // A button for the Shortcuts app or Siri. The key can start a moment and do nothing else, and only POST works, so a link preview cannot press it.
+    const press = url.pathname.match(/^\/api\/press\/(go|pit|bed|none)\/([0-9a-f]{64})$/);
+    if (press) {
+      const said = req.method === 'POST' && (await env.FAMILY.getByName('home').press(press[2], press[1]));
+      return new Response(said || 'That button does not work any more. Make a new one in Kite.', { status: said ? 200 : 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+    }
     // Browsers send Origin on every write and on every socket. Anything from another site stops here.
     if ((req.method !== 'GET' || url.pathname === '/api/live') && req.headers.get('origin') !== url.origin) return json({ error: 'Wrong origin.' }, 403);
 
@@ -70,6 +76,7 @@ export default {
 
       if (!parent) return json({ error: 'Not found.' }, 404);
       if (route === 'POST /api/pair-code') { const { member } = await body(req); const r = await family.newCode(String(member)); return json(r, r.error ? 400 : 200); }
+      if (route === 'POST /api/button') return json({ key: await family.newButton(me.member) });
       if (route === 'GET /api/devices') return json({ devices: await family.devices() });
       if (route === 'POST /api/devices/remove') { const { id } = await body(req); return json({ removed: await family.removeDevice(String(id)) }); }
       if (route === 'GET /api/export') return json(await family.sync(me.member, 0), 200, { 'content-disposition': 'attachment; filename="kite-export.json"' });
