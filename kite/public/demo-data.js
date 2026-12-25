@@ -32,6 +32,7 @@ export function seed(now) {
   const day = (n) => dayKey(now + n * DAY);
   add(2.1, 'big', 'outfit.set', { date: day(-2), wear: { top: 'hoodie-blue', bottom: 'jeans-navy', shoes: 'trainers-white' } }); add(1.1, 'big', 'outfit.set', { date: day(-1), wear: { top: 'dress-lilac', shoes: 'flats-white' } });
   add(0.5, 'big', 'outfit.set', { date: day(0), wear: { top: 'cardigan-cream', bottom: 'skirt-brown', shoes: 'boots-brown' } }); add(0.15, 'big', 'outfit.set', { date: day(1), wear: { top: 'collar-white', bottom: 'skirt-pink-gingham', shoes: 'mary-black', extra: 'bow-pink' } });
+  add(0.4, 'p2', 'outing.offer', { date: day(3), time: '17:00', options: ['Try a new café and rate it out of ten', 'Mall challenge: style a whole look without buying it', 'Bookshop: choose a book for each other'], with: 'one' });
   add(3, 'big', 'test.added', { subject: 'Maths', date: day(2) }); add(3, 'big', 'test.added', { subject: 'Science', date: day(6) });
   add(1.2, 'big', 'study.done', { subject: 'Science', mins: 15, stuck: 'Plants make sugar from light, which is basically baking' });
   add(8, 'big', 'wish.added', { what: 'Vitamin C face serum', amount: 6500, skin: true }); add(2, 'big', 'wish.added', { what: 'Satin hair bows', amount: 1200 });

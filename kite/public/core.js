@@ -94,19 +94,30 @@ export const RULES = {
   // Tomorrow's outfit is a drawing of clothes, never a photo of her. It is hers alone.
   'outfit.set': {
     by: ['big'],
-    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 6 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^([a-z]{2,12}-[a-z]{2,10}(-[a-z]{2,10})?|mine:[a-z0-9-]{8,64})$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 8 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^([a-z]{2,12}-[a-z]{2,10}(-[a-z]{2,10})?|mine:[a-z0-9-]{8,64})$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
     sees: (e, s, m) => m === e.by,
   },
   // Her own clothes, photographed flat. Only she sees them.
   'piece.added': {
     by: ['big'],
-    ok: (d) => (!['top', 'bottom', 'shoes', 'extra'].includes(d.slot) && 'Which kind of thing is it?') || (!/^[a-z0-9-]{8,64}$/i.test(d.photo) && 'That photo did not upload.'),
+    ok: (d) => (!['top', 'bottom', 'shoes', 'extra', 'ears', 'wrist', 'scent'].includes(d.slot) && 'Which kind of thing is it?') || (!/^[a-z0-9-]{8,64}$/i.test(d.photo) && 'That photo did not upload.'),
     sees: (e, s, m) => m === e.by,
   },
   // Coming home: a parent says what there is to look forward to, she decides her own steps, and says when she is ready.
   'next.set': {
     by: ['parent'],
     ok: (d) => (!isDate(d.date) && 'Pick a day.') || (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) && 'What time?') || (!text(d.what, 60) && 'What is there to look forward to?'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  // One outing a week with the older child. A parent offers up to three, so nobody starts from "where shall we go?", and the child decides.
+  'outing.offer': {
+    by: ['parent'],
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) && 'What time?') || (!(Array.isArray(d.options) && d.options.length >= 1 && d.options.length <= 3 && d.options.every((x) => text(x, 80))) && 'Offer one to three outings, up to 80 letters each.') || (!['one', 'both', 'all'].includes(d.with) && 'Who is going?'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  'outing.pick': {
+    by: ['big'],
+    ok: (d, s) => (s.outing?.id !== d.offer || !s.outing.options[d.n]) && 'That outing has changed. Look again.',
     sees: (e, s, m) => isParent(m) || m === 'big',
   },
   'steps.set': {
@@ -265,7 +276,7 @@ export function emptyState() {
     bows: [], asks: [], invites: [], promises: [], headsups: [], feelings: [], picks: [],
     money: { unsorted: 0, spend: 0, save: 0, give: 0, requests: [], goal: null, log: [] },
     fund: { name: '', amount: 0, saved: 0 },
-    home: null, moment: null, hushed: 0, auto: {}, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, pieces: [], next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
+    home: null, moment: null, hushed: 0, auto: {}, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, pieces: [], outing: null, next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
     index: {}, // id -> { id, type, by, data }
   };
 }
@@ -286,6 +297,8 @@ export function apply(s, e) {
     case 'outfit.set': s.outfits[d.date] = { wear: d.wear, note: d.note || '' }; break;
     case 'piece.added': s.pieces.push(item); break;
     case 'next.set': s.next = { date: d.date, time: d.time, what: d.what, by: e.by }; break;
+    case 'outing.offer': s.outing = { id: e.id, by: e.by, date: d.date, time: d.time, options: d.options.map((x) => x.trim()), with: d.with, pick: null }; break;
+    case 'outing.pick': if (s.outing?.id === d.offer) s.outing.pick = d.n; break;
     case 'steps.set': s.steps = d.steps.map((x) => x.trim()); break;
     case 'ready.said': s.ready = d.date; break;
     case 'test.added': s.tests.push(item); break;
@@ -366,6 +379,8 @@ export function momentNow(s, now) {
 }
 /** A few minutes that belong to one child, kept before the evening runs out. Shown from three hours before until half an hour after. */
 export function snugNow(s, now) { const a = autoToday(s, 'snug', now), at = a && atTime(now, a.time); return a && now > at - 3 * 3600e3 && now < at + 30 * 60e3 ? a : null; }
+/** The coming outing, or nothing once its day has passed. */
+export const outingNow = (s, now) => (s.outing && s.outing.date >= dayKey(now) ? s.outing : null);
 /** What a parent said for today, or the usual thing for this day of the week. */
 export function nextToday(s, now) {
   const date = dayKey(now), a = autoToday(s, 'next', now);

@@ -6,7 +6,7 @@ It keeps track of the parents' promises rather than the children's behaviour. Th
 
 | Parents | Older child | Little one |
 | --- | --- | --- |
-| ![Today](docs/img/parent-today.jpg) | ![My sky](docs/img/big-sky.jpg) | ![Home](docs/img/little-home.jpg) |
+| ![Today](docs/img/parent-today.jpg) | ![Her home](docs/img/big-sky.jpg) | ![Home](docs/img/little-home.jpg) |
 | ![The weekly talk](docs/img/parent-together.jpg) | ![Home from school](docs/img/big-home.jpg) | ![Leaving soon](docs/img/little-go.jpg) |
 
 The family in the pictures is invented (`public/demo-data.js`).

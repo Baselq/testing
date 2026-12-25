@@ -1,6 +1,6 @@
-import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, snugNow, LEAVE } from './core.js';
-import { SPARKS } from './sparks.js';
-import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS, PATTERNS, STYLES } from './art.js';
+import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, snugNow, outingNow, LEAVE } from './core.js';
+import { SPARKS, threeOutings } from './sparks.js';
+import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS, PATTERNS, STYLES, cover } from './art.js';
 import { play } from './sound.js';
 import { roundsFor } from './games.js';
 import { api } from './store.js';
@@ -10,6 +10,8 @@ let unit = ''; // the family's currency, if they set one
 const cash = (n) => (n / 100).toLocaleString(undefined, { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + unit;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const LOVES = { big: ['fashion', 'skincare', 'makeup', 'coquette', 'bunnies', 'cafés', 'sweets', 'bubble tea', 'mall', 'art', 'music', 'baking', 'books', 'science', 'games', 'videos', 'sport'], little: ['cars', 'heroes', 'dinos', 'animals', 'trains', 'space', 'music', 'water'] };
+const HERS = { ribbon: 'Pink satin', bunny: 'Porcelain bunny', night: 'Midnight', sky: 'Cherry gingham' };
+const dayName = (k) => { const [y, m, d] = k.split('-'); return new Date(+y, m - 1, +d).toLocaleDateString('en-GB', { weekday: 'long' }); };
 const LOOK_NAMES = { ribbon: 'Ribbons', bunny: 'Bunny meadow', night: 'Midnight', sky: 'Open sky', cars: 'Cars', heroes: 'Heroes', dinos: 'Dinosaurs' };
 const HELLO = { cars: 'Vroom!', dinos: 'Roar!', heroes: 'Hero time!', bunny: 'Hop!', ribbon: '' };
 const niceDate = (key) => new Date(key + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -31,7 +33,7 @@ const BACK = btn('l:home', arrow('M15 5l-7 7 7 7', 'Back'), 'lback');
 
 const TABS = {
   parent: [['today', 'Today', 'sky'], ['us', 'Us', 'us'], ['money', 'Money', 'jar'], ['sunday', 'Together', 'sun']],
-  big: [['today', 'My sky', 'sky'], ['day', 'My day', 'day'], ['ask', 'Ask', 'ask'], ['jars', 'My jars', 'jar'], ['notes', 'Notebook', 'book']],
+  big: [['today', 'Home', 'bow'], ['day', 'My day', 'day'], ['ask', 'Ask', 'ask'], ['jars', 'Bank', 'card'], ['notes', 'Diary', 'book']],
 };
 
 /** One person's app, drawn into one element. The demo mounts two of these side by side. */
@@ -152,6 +154,7 @@ export class Door {
     <section class="nowrow"><h2>Right now</h2><div class="now3">${[['go', 'shoes', 'Leaving in 5'], ['pit', 'pit', 'Pit stop'], ['bed', 'story', 'Bedtime']].map(([k, p, l]) => `<button type="button" data-do="moment:${k}" aria-pressed="${momentNow(s, Date.now())?.kind === k}">${PIC[p]}<span>${l}</span></button>`).join('')}</div>${this.moment()}</section>
     ${need.length ? `<section><h2>Waiting for you</h2><ul class="list">${need.map(([a, who, what, t]) => `<li><button type="button" data-do="${a}"><span><b>${esc(who)}</b> ${esc(what)}</span><q>${esc(t)}</q></button></li>`).join('')}</ul></section>` : ''}
     ${this.caught(tugs)}
+    ${this.outingLine()}
     ${exam ? `<p class="heads"><b>${esc(s.names.big)}</b> has ${esc(exam.subject)} ${inDays(exam.left)}. Offer company, not questions.</p>` : ''}
     ${h.map((x) => `<p class="heads"><b>${esc(this.Name(x.by))}:</b> ${esc(x.text)} <small>Gone tomorrow</small></p>`).join('')}
     <section class="idea"><h2>${idea ? esc(idea.title) : 'Nothing fits that'}</h2><p>${idea ? esc(this.told(idea.how)) : 'Give it a little more time or energy.'}</p>
@@ -239,7 +242,7 @@ export class Door {
       ['Our promises', open.length ? `${open.length} still open${kept.length ? `, ${kept.length} kept` : ''}. If one slipped, say so first and give it a new day.` : 'Nothing open. Make one small one.', btn('tab:us', 'See them')],
       ['Money, two minutes', s.money.unsorted ? `${esc(s.names.big)} has ${cash(s.money.unsorted)} to share between the jars.` : `The fund for ${esc((s.fund.name || 'our adventure').toLowerCase())} is at ${cash(s.fund.saved)}.`, ''],
       ['Screens, two minutes', 'Look at it together, theirs and yours.', btn('sheet:screens', 'Show me where')],
-      ['Choose next week’s adventure', `<b>${esc(next.title)}.</b> ${esc(next.how)}`, btn('next', 'A different one')],
+      ['Choose next week’s adventure', `<b>${esc(next.title)}.</b> ${esc(next.how)}`, btn('next', 'A different one') + btn('sheet:outing', `One outing with ${esc(s.names.big)}`)],
     ];
     return `<header class="top"><h1>Fifteen minutes on ${DAYS[s.home?.day ?? 0]}</h1><p>One phone in the middle of the table. A child holds it.</p></header><section><ol class="steps">${steps.map(([t, p, b]) => `<li><h3>${t}</h3><p>${p}</p>${b}</li>`).join('')}</ol></section>`;
   }
@@ -247,19 +250,41 @@ export class Door {
   // ---------- the older child ----------
   big_today() {
     const s = this.s, inv = s.invites.filter((i) => i.to === this.me && !i.accepted), mine = s.invites.filter((i) => i.by === this.me && i.accepted).at(-1);
-    return `<header class="hero">${this.sky({ w: 640, h: 380, show: 18 })}<h1>${esc(s.names.big)}’s sky</h1>${btn('sheet:mine', icon('gear'), 'gear')}</header>
+    return `<header class="hero front">${cover(this.look())}<p>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${esc(s.names.big)}</h1>${btn('sheet:mine', icon('gear'), 'gear')}</header>
+    ${s.bows.length ? `<nav class="strand" aria-label="Moments">${s.bows.slice(-12).reverse().map((b) => `<button type="button" class="bow" data-do="bow:${b.id}" style="--t:${TINT[b.by]}" aria-label="${esc(b.text)}">${icon('bow')}<span>${esc(b.text)}</span></button>`).join('')}</nav>` : ''}
     ${s.moment?.kind === 'go' && momentNow(s, Date.now()) ? `<p class="nextup"><b>Leaving at ${clock(s.moment.at + LEAVE)}</b><span>${esc(s.names[s.moment.by])} says five minutes. Shoes, bag, whatever you need.</span></p>` : ''}
     ${this.today() && s.ready !== dayKey(Date.now()) ? `<button type="button" class="nextup" data-do="tab:day"><b>${esc(this.today().what)}</b><span>${this.today().time}, ${wait(until(this.today()))}. Get ready</span></button>` : ''}
     ${snugNow(s, Date.now()) ? `<p class="snug"><b>Snuggle at ${snugNow(s, Date.now()).time}</b><span>Ten minutes, big bed, before yours. Pyjamas first and it starts on time.</span></p>` : ''}
-    <div class="cols"><section><h2>It’s your turn to choose</h2><p>Tap a card or write your own. They see it straight away.</p><div class="cards">${this.cards()}</div>
+    ${this.outing()}
+    <div class="cols"><section><h2>Plans</h2><p>Tap one to invite someone, or write your own.</p><div class="cards">${this.cards()}</div>
       ${chips('to2', [...PARENTS, 'little'].map((p) => [p, s.names[p]]), this.f.to2 || 'p1', 'Who to invite')}
       <form data-do="invite"><label class="hide" for="big-inv">What do you want to do?</label><input id="big-inv" name="invite" maxlength="200" placeholder="What do you want to do together?" value="${esc(this.f.invite)}"><div class="row"><button class="main">Invite</button>${btn('idea-big', 'Give me an idea')}</div></form>
       ${mine ? `<p class="yes">${esc(s.names[mine.to])} said yes to “${esc(mine.text)}”.</p>` : ''}
       ${inv.map((i) => `<div class="req"><p><b>${esc(s.names[i.by])}</b> invited you: ${esc(i.text)}</p>${btn('yes-invite:' + i.id, 'Yes', 'main')}</div>`).join('')}</section>
-    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2>How’s today?</h2><div class="faces">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-label="${f}">${face(f)}</button>`).join('')}</div><p class="quiet">Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.</p></section></div>
+    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2 class="gap">How’s today?</h2><div class="chips mood">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-label="${f}">${f}</button>`).join('')}</div><p class="quiet">Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.</p></section></div>
     <div class="row pad">${btn('sheet:bow', icon('plus') + 'Tie a bow')}${btn('sheet:sees', 'What can my parents see?')}</div>`;
   }
-  cards() { const mine = interests(this.s).big, own = SPARKS.filter((x) => x.pic && x.for === 'big'); const list = own.filter((x) => x.loves.some((l) => mine.includes(l))); return (list.length ? list : own).slice(0, 4).map((x) => btn('card:' + x.id, `${PIC[x.pic]}<span>${esc(x.title)}</span>`)).join(''); }
+  /** One outing: offered by a parent, chosen by her. After that it is in both calendars, so to speak. */
+  outing() {
+    const s = this.s, o = outingNow(s, Date.now()), who = o && { one: `Just you and ${esc(s.names[o.by])}`, both: `You, ${esc(s.names.p1)} and ${esc(s.names.p2)}`, all: 'All four of you' }[o.with];
+    if (!o) return '';
+    return o.pick === null ? `<section class="outing"><h2>${dayName(o.date)} is yours to choose</h2><p>${o.time}. ${who}.</p><ul>${o.options.map((x, i) => `<li>${btn(`outing:${o.id}=${i}`, esc(x))}</li>`).join('')}</ul></section>`
+      : `<section class="outing on"><h2>${esc(o.options[o.pick])}</h2><p>${dayName(o.date)} at ${o.time}. ${who}.</p>${btn('dress', 'Plan the outfit', 'main')}</section>`;
+  }
+  /** The parents' line about it. Nothing planned is one tap away from planned. */
+  outingLine() {
+    const s = this.s, o = outingNow(s, Date.now()), n = esc(s.names.big);
+    if (!this.named('big')) return '';
+    return `<section class="plan"><h2>This week’s outing</h2>${o ? `<p>${o.pick === null ? `${n} is choosing: ${o.options.map(esc).join('; ')}.` : `<b>${esc(o.options[o.pick])}.</b> ${n} chose it.`} ${dayName(o.date)} at ${o.time}.</p>${btn('sheet:outing', 'Change it')}` : `<p>Offer ${n} three ideas and one time. ${n} picks, and it is planned.</p>${btn('sheet:outing', 'Offer three ideas')}`}</section>`;
+  }
+  sheet_outing() {
+    const f = this.f, n = esc(this.s.names.big), now = Date.now(); f.o ??= threeOutings(interests(this.s).big, f.ot || 0); f.odate ??= dayKey([0, 1, 2, 3, 4, 5, 6].map((i) => now + i * DAY).find((t) => new Date(t).getDay() === 6)); f.otime ??= '17:00';
+    return `<h2 tabindex="-1">One outing with ${n}</h2><p>Give it a fixed time that fits around the family day. Change the words to real places you know.</p><form data-do="outing-send">
+      ${f.o.map((x, i) => `<label>${['First idea', 'Second idea', 'Third idea'][i]}<input id="${this.me}-o${i}" name="o${i}" maxlength="80" autocomplete="off" value="${esc(f['o' + i] ?? x)}"></label>`).join('')}<div class="row">${btn('three', 'Three others')}</div>
+      <b>When</b>${chips('odate', [0, 1, 2, 3, 4, 5, 6].map((i) => { const k = dayKey(now + i * DAY); return [k, i ? dayName(k).slice(0, 3) : 'Today']; }), f.odate, 'Which day')}<label>Time<input id="${this.me}-ot" name="otime" type="time" value="${esc(f.otime)}"></label>
+      <b>Who goes</b>${chips('owith', [['one', `${n} and me`], ['both', `${n} and both of us`], ['all', 'All four']], f.owith || 'one', 'Who goes')}<button class="main">Send to ${n}</button></form>`;
+  }
+  cards() { const mine = interests(this.s).big, own = SPARKS.filter((x) => x.pic && x.for === 'big'); const list = own.filter((x) => x.loves.some((l) => mine.includes(l))); return (list.length ? list : own).slice(0, 4).map((x) => btn('card:' + x.id, `<span>${esc(x.title)}</span><small>${x.mins} min</small>`)).join(''); }
 
   // ---------- her day: tomorrow's outfit and one short study session. Neither unlocks the other. ----------
   target() { return dayKey(Date.now() + (this.f.when === 'today' ? 0 : DAY)); }
@@ -273,7 +298,7 @@ export class Door {
     return `<header class="top"><h1>My day</h1><p>A little ready now, and the rest is easy.</p></header>
     ${this.landing()}
     <div class="cols"><section class="wearing"><h2>What I’m wearing</h2>${chips('when', [['tomorrow', 'Tomorrow'], ['today', 'Today']], f.when || 'tomorrow', 'Which day')}
-      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => wear[k] === undefined && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${wear[k] ? ': ' + (wear[k].startsWith('mine:') ? 'my own' : wear[k].replaceAll('-', ', ')) : ', empty'}">${wear[k] ? this.wearing(wear[k]) : `<span>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extra' }[k]}</span>`}</button>`).join('')}</div>
+      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => wear[k] === undefined && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${wear[k] ? ': ' + (wear[k].startsWith('mine:') ? 'my own' : wear[k].replaceAll('-', ', ')) : ', empty'}">${wear[k] ? this.wearing(wear[k]) : `<span>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extra', ears: 'Earrings', wrist: 'Wrist', scent: 'Perfume' }[k]}</span>`}</button>`).join('')}</div>
       <div class="closet" role="group" aria-label="Choose"><label class="addpiece">${icon('camera')}<span>Mine</span><input type="file" name="piece" accept="image/*"></label>${s.pieces.filter((p) => p.slot === slot).reverse().map((p) => `<button type="button" data-do="own:${p.photo}" aria-pressed="${wear[slot] === 'mine:' + p.photo}" aria-label="My own">${this.wearing('mine:' + p.photo)}</button>`).join('')}${CLOTHES[slot].map((g) => `<button type="button" data-do="wear:${g}" aria-pressed="${wear[slot]?.startsWith(g + '-') || false}" aria-label="${g}">${garment(g + '-' + f.col + (['top', 'bottom'].includes(slot) && f.pat ? '-' + f.pat : ''))}</button>`).join('')}</div>
       <div class="dyes" role="group" aria-label="Colour">${Object.entries(COLOURS).map(([c, [a]]) => `<button type="button" data-do="dye:${c}" aria-pressed="${f.col === c}" aria-label="${c}" style="--d:${a}"></button>`).join('')}</div>
       ${['top', 'bottom'].includes(slot) ? `<div class="chips" role="group" aria-label="Pattern">${Object.keys(PATTERNS).map((p) => `<button type="button" data-do="pattern:${p}" aria-pressed="${(f.pat || 'plain') === p}">${p}</button>`).join('')}</div>` : ''}
@@ -296,7 +321,7 @@ export class Door {
   sheet_next() { return `<h2 tabindex="-1">What’s next today?</h2><p>Give ${esc(this.s.names.big)} something to get ready for. Excitement works better than reminders.</p><form data-do="next-save"><div class="chips">${['Lunch out', 'Café', 'Visiting family', 'Mall', 'Lunch at home'].map((x) => btn('next-what:' + x, x)).join('')}</div><label>What<input id="${this.me}-nw" name="nwhat" maxlength="60" autocomplete="off" value="${esc(this.f.nwhat)}"></label><label>When<input id="${this.me}-nt" name="ntime" type="time" value="${esc(this.f.ntime)}"></label><button class="main">Tell ${esc(this.s.names.big)}</button></form>`; }
   /** A drawn piece, or a photo of something she really owns. */
   wearing(v) { if (!v.startsWith('mine:')) return garment(v); const id = v.slice(5), u = this.s.pieces.some((p) => p.photo === id) && this.store.photoUrl(id); return u ? `<img class="piece" alt="" src="${esc(u)}">` : garment('tee-white'); }
-  week() { const days = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() + (i - 3) * DAY)); if (!days.some((d) => this.s.outfits[d])) return ''; return `<div class="week" aria-label="This week">${days.map((d) => { const o = this.s.outfits[d]; return `<div class="${d === this.target() ? 'on' : ''}"><small>${new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}</small>${o ? Object.keys(CLOTHES).filter((k) => o.wear[k] && k !== 'extra').map((k) => this.wearing(o.wear[k])).join('') : ''}</div>`; }).join('')}</div>`; }
+  week() { const days = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() + (i - 3) * DAY)); if (!days.some((d) => this.s.outfits[d])) return ''; return `<div class="week" aria-label="This week">${days.map((d) => { const o = this.s.outfits[d]; return `<div class="${d === this.target() ? 'on' : ''}"><small>${new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}</small>${o ? Object.keys(CLOTHES).filter((k) => o.wear[k] && ['top', 'bottom', 'shoes'].includes(k)).map((k) => this.wearing(o.wear[k])).join('') : ''}</div>`; }).join('')}</div>`; }
   timer(v) { try { if (v === null) localStorage.removeItem('kite.timer'); else if (v) localStorage.setItem('kite.timer', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('kite.timer')) || this.t0 || null; } catch { /* memory only */ } this.t0 = v || null; return this.t0; }
   clock(t) { const left = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }
   tick() {
@@ -316,13 +341,21 @@ export class Door {
   }
   big_jars() {
     const m = this.s.money, f = this.s.fund, last = [...m.requests].reverse().slice(0, 3);
-    return `<header class="top"><h1>My jars</h1><p>${m.unsorted ? `${cash(m.unsorted)} just came in. You decide where it goes.` : 'All shared out.'}</p></header>
-    <div class="cols"><section>${this.jars()}${m.unsorted ? `<form class="split" data-do="split">${JARS.map((j) => `<label>${{ spend: 'Spend', save: 'Save', give: 'Give' }[j]}<input id="big-j-${j}" name="j-${j}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(this.f['j-' + j])}"></label>`).join('')}<p class="left">${this.left()}</p><button class="main">Put it in</button></form>` : ''}
+    return `<header class="top"><h1>My bank</h1><p>${m.unsorted ? `${cash(m.unsorted)} just came in. You decide where it goes.` : 'Everything has a place.'}</p></header>
+    <div class="cols"><section>${this.bank()}${m.unsorted ? `<form class="split" data-do="split">${JARS.map((j) => `<label>${{ spend: 'Spend', save: 'Save', give: 'Give' }[j]}<input id="big-j-${j}" name="j-${j}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(this.f['j-' + j])}"></label>`).join('')}<p class="left">${this.left()}</p><button class="main">Put it in</button></form>` : ''}
       ${m.goal ? this.goal() : ''}${btn('sheet:goal', m.goal ? 'Change my goal' : 'Choose a goal')}</section>
-    <section><h2>Wishes</h2><form data-do="buy"><label>What<input id="big-what" name="what" maxlength="120" value="${esc(this.f.what)}"></label><label>How much<input id="big-cost" name="cost" inputmode="decimal" autocomplete="off" value="${esc(this.f.cost)}"></label>${chips('jar', [['spend', 'Spend'], ['save', 'Save'], ['give', 'Give']], this.f.jar, 'Which jar')}<label class="tick"><input type="checkbox" name="skin" ${this.f.skin ? 'checked' : ''}> It goes on my skin</label><div class="row">${btn('wish', 'Keep as a wish', 'main')}<button>Ask now</button></div></form><p class="quiet">Only you see wishes. After a week Kite asks if you still want it.</p>
+    <section><h2>Wishes</h2><form data-do="buy"><label>What<input id="big-what" name="what" maxlength="120" value="${esc(this.f.what)}"></label><label>How much<input id="big-cost" name="cost" inputmode="decimal" autocomplete="off" value="${esc(this.f.cost)}"></label>${chips('jar', [['spend', 'Spend'], ['save', 'Save'], ['give', 'Give']], this.f.jar, 'Which account')}<label class="tick"><input type="checkbox" name="skin" ${this.f.skin ? 'checked' : ''}> It goes on my skin</label><div class="row">${btn('wish', 'Keep as a wish', 'main')}<button>Ask now</button></div></form><p class="quiet">Only you see wishes. After a week Kite asks if you still want it.</p>
       ${this.wishes()}
       ${last.length ? `<ul class="list plain">${last.map((r) => `<li><div><span>${esc(r.what)}, ${cash(r.amount)}</span><p>${r.decided ? (r.decided.yes ? 'Yes' : 'Not yet') + (r.decided.note ? ': ' + esc(r.decided.note) : '') : 'Waiting for an answer'}</p></div></li>`).join('')}</ul>` : ''}
       <h2>${esc(f.name || 'Family adventure')}</h2><div class="bar"><i style="width:${f.amount ? Math.min(100, (f.saved / f.amount) * 100) : 0}%"></i></div><p class="quiet">${cash(f.saved)} of ${cash(f.amount)}, all of us together</p></section></div>`;
+  }
+  /** Her money as accounts and a statement. The cash itself stays with her parents. */
+  bank() {
+    const s = this.s, m = s.money, total = m.unsorted + JARS.reduce((t, j) => t + m[j], 0);
+    const lines = [...m.log.map((x) => [x.at, 'Pocket money', x.amount]), ...m.requests.filter((r) => r.decided?.yes).map((r) => [r.decided.at, r.what, -r.amount])].sort((a, b) => b[0] - a[0]).slice(0, 4);
+    return `<div class="card"><p>${esc(s.names.big)}</p><p class="big">${cash(total)}</p><p>Looked after by ${esc(s.names.p1)} and ${esc(s.names.p2)}</p></div>
+      <dl class="accounts">${[['spend', 'Spend', 'For now'], ['save', 'Save', m.goal ? esc(m.goal.name) : 'For something bigger'], ['give', 'Give', 'For someone else']].map(([j, l, d]) => `<div><dt>${l} <small>${d}</small></dt><dd>${cash(m[j])}</dd></div>`).join('')}</dl>
+      ${lines.length ? `<h3>Lately</h3><dl class="accounts slim">${lines.map(([at, l, n]) => `<div><dt>${esc(l)} <small>${ago(at)}</small></dt><dd>${n > 0 ? '+' : '−'}${cash(Math.abs(n))}</dd></div>`).join('')}</dl>` : ''}`;
   }
   wishes() {
     const open = this.s.wishes.filter((w) => !w.done), gone = this.s.wishes.filter((w) => w.done === 'letgo');
@@ -330,7 +363,7 @@ export class Door {
   }
   left() { const n = this.s.money.unsorted - JARS.reduce((t, j) => t + (cents(this.f['j-' + j]) || 0), 0); return n < 0 ? `${cash(-n)} too much` : `${cash(n)} left to place`; }
   leftover() { const el = this.root.querySelector('.left'); if (el) el.textContent = this.left(); }
-  big_notes() { return `<header class="top"><h1>${icon('lock')} Notebook</h1><p>This stays on this device. It is never sent, so nobody can read it from their phone. Someone holding your unlocked iPad could.</p></header><section class="paper"><label class="hide" for="big-note">Notebook</label><textarea id="big-note" name="notebook" placeholder="Dear nobody…">${esc(this.store.getNotes())}</textarea></section>`; }
+  big_notes() { return `<header class="top"><h1>Diary</h1><p>This stays on this device. It is never sent, so nobody can read it from their phone. Someone holding your unlocked iPad could.</p></header><section class="paper"><label class="hide" for="big-note">Diary</label><textarea id="big-note" name="notebook" placeholder="Dear nobody…">${esc(this.store.getNotes())}</textarea></section>`; }
 
   // ---------- the little one: pictures only, one thing at a time, and it ends ----------
   littlePage() {
@@ -422,7 +455,7 @@ export class Door {
       <p class="quiet">What matters most is what they watch and what it pushes out: sleep, play, time together. ${a('https://www.healthychildren.org/English/family-life/Media/Pages/helping-kids-thrive-in-a-digital-world-AAP-Policy-Explained.aspx', 'American Academy of Pediatrics')}</p>`;
   }
   sheet_loves() { return `<h2 tabindex="-1">What is ${esc(this.s.names.little)} into?</h2><p>Up to twelve. When something fades, take it off and its ideas go with it.</p>${this.lovesPicker('little')}<div class="row gap">${btn('loves-save:little', 'Save', 'main')}</div>`; }
-  sheet_mine() { const now = this.s.looks.big; return `<h2 tabindex="-1">${now ? 'Make it yours' : `Hi ${esc(this.s.names.big)}. This one is yours.`}</h2><p>Pick a look. Change it whenever you like.</p><div class="looks">${LOOKS.big.map((l) => `<button type="button" data-do="look:${l}" aria-pressed="${now === l}">${preview(l)}<span>${LOOK_NAMES[l]}</span></button>`).join('')}</div><h3>What are you into right now?</h3><p class="quiet">Up to twelve. It is fine if it changes next month.</p>${this.lovesPicker('big')}<div class="row gap">${btn('loves-save:big', now ? 'Save' : 'Let’s fly', 'main')}</div>`; }
+  sheet_mine() { const now = this.s.looks.big; return `<h2 tabindex="-1">${now ? 'Make it yours' : `Hi ${esc(this.s.names.big)}. This one is yours.`}</h2><p>Pick a look. Change it whenever you like.</p><div class="looks">${LOOKS.big.map((l) => `<button type="button" data-do="look:${l}" aria-pressed="${now === l}"><span class="cov look-${l}">${cover(l)}</span><span>${HERS[l]}</span></button>`).join('')}</div><h3>What are you into right now?</h3><p class="quiet">Up to twelve. It is fine if it changes next month.</p>${this.lovesPicker('big')}<div class="row gap">${btn('loves-save:big', now ? 'Save' : 'Let’s fly', 'main')}</div>`; }
   sheet_test() { return `<h2 tabindex="-1">Add a test</h2><p>Kite will suggest a few short goes before it, spread out.</p><form data-do="test"><label>Subject<input id="big-tsub" name="tsub" maxlength="30" autocomplete="off" value="${esc(this.f.tsub)}"></label><label>Day<input id="big-tdate" name="tdate" type="date" min="${dayKey(Date.now())}" value="${esc(this.f.tdate)}"></label><button class="main">Add it</button></form>`; }
   label() { return `<h3>Enough for young skin</h3><ul class="fine"><li>A gentle cleanser</li><li>A moisturiser with no fragrance</li><li>Sunscreen, SPF 30 or more, every day</li></ul><h3>Leave for later, unless a doctor says so</h3><ul class="later"><li>Retinol</li><li>Exfoliating acids, such as glycolic or salicylic</li><li>Vitamin C serums</li><li>Scrubs and strong fragrance</li></ul><p class="quiet">From the advice of the <a href="https://www.aad.org/news/age-and-skin-care" target="_blank" rel="noopener">American Academy of Dermatology</a> and the <a href="https://www.healthychildren.org/English/ages-stages/teen/Pages/trendy-skin-care-for-tweens-and-teens-is-it-safe.aspx" target="_blank" rel="noopener">American Academy of Pediatrics</a>. If skin stings, burns or stays red, stop and ask a doctor.</p>`; }
   sheet_label() { return `<h2 tabindex="-1">Check the label</h2><p>Turn it round and read the back before the front.</p>${this.label()}`; }
@@ -449,6 +482,10 @@ export class Door {
       tail: () => { const b = this.s.bows.at(-1); if (b) this.open('view', b.id); },
       who: () => { f.who = f.who.includes(arg) ? f.who.filter((m) => m !== arg) : [...f.who, arg]; this.draw(); },
       'bow-save': () => { if (this.send('bow.added', { text: f.bow || '', who: f.who, ...(f.doing ? { spark: f.doing } : {}), ...(f.photo ? { photo: f.photo } : {}) })) { clear('bow', 'photo', 'doing', 'who', 'fixed'); f.turn = 0; this.tab = 'today'; this.close(); this.root.querySelector('main').scrollTop = 0; this.flyIn(); this.say('Tied on.'); } },
+      three: () => { f.ot = (f.ot || 0) + 1; clear('o', 'o0', 'o1', 'o2'); this.draw(); },
+      'outing-send': () => { const options = [0, 1, 2].map((i) => (f['o' + i] ?? f.o[i]).trim()).filter(Boolean); if (this.send('outing.offer', { date: f.odate, time: f.otime, options, with: f.owith || 'one' })) { clear('o', 'o0', 'o1', 'o2', 'odate', 'otime', 'owith'); this.close(); this.say(`${this.s.names.big} can choose now.`); } },
+      outing: () => { const [offer, n] = arg.split('='); if (this.send('outing.pick', { offer, n: +n })) { play('tie'); this.say('It’s a plan.'); } },
+      dress: () => { this.tab = 'day'; this.draw(); [...this.root.querySelectorAll('h2')].find((h) => h.textContent.startsWith('What I'))?.scrollIntoView(); },
       take: () => { if (this.send('removed', { id: arg }, 'Taken back.') && this.sheet) this.close(); },
       headsup: () => { if (this.send('headsup.sent', { text: f.headsup || '' })) { clear('headsup'); this.close(); this.say('Sent.'); } },
       promise: () => { if (this.send('promise.made', { to: f.pto || 'big', text: f.promise || '' })) { clear('promise'); this.close(); this.say('They can see it now.'); } },

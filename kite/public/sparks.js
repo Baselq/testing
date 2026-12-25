@@ -84,3 +84,13 @@ export const SPARKS = [
   { id: 'myworld', for: 'big', mins: 15, energy: 1, kind: 'talk', loves: ['games'], title: 'Take me into your game', how: 'They hand you the controls and coach you. Ask who they play with, and what they do when someone is unkind. Fifteen minutes, and you will be bad at it.' },
   { id: 'reviewer', for: 'both', mins: 15, energy: 2, kind: 'make', loves: ['videos', 'makeup'], title: 'The honest review show', how: 'The older one hosts, the younger one is the guest expert on bananas, socks or a toy car. Perform it live for the family. Nothing is posted.' },
 ];
+
+/** Outings, each with a small mission, so a place becomes a plan. Real place names come from the family. */
+export const OUTINGS = [
+  ['Try a new café and rate it out of ten', 'cafés'], ['One dessert, two spoons, three opinions', 'sweets'], ['Bookshop: choose a book for each other', 'books'], ['Mall challenge: style a whole look without buying it', 'fashion'],
+  ['Beauty shop detectives: read the labels, find the kind ones', 'skincare'], ['Bubble tea and a long walk', 'bubble tea'], ['Paint at a café with our own paper', 'art'], ['Pottery or candle making', 'art'],
+  ['Science centre, one room, done properly', 'science'], ['Museum: find the best dress in it', 'fashion'], ['Feed the animals at a farm', 'bunnies'], ['Bowling, loser tells a secret', ''], ['Sunset picnic with a playlist', 'music'],
+  ['Breakfast out, before the family day starts', 'cafés'], ['Cinema, then an honest review', ''], ['Stationery shop with a small budget', 'art'], ['Buy the ingredients, bake them at home', 'baking'], ['Ribbon and fabric shop: make one thing', 'coquette'],
+];
+/** Three at a time, the ones that fit first. */
+export function threeOutings(loves, turn = 0) { const fit = OUTINGS.filter(([, l]) => loves.includes(l)), rest = OUTINGS.filter(([, l]) => !loves.includes(l)), all = [...fit, ...rest]; return [0, 1, 2].map((i) => all[(turn * 3 + i) % all.length][0]); }
