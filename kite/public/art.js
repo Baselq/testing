@@ -154,7 +154,7 @@ export const STYLES = {
   sporty: [{ top: 'hoodie-lilac', bottom: 'wide-white', shoes: 'trainers-white', extra: 'band-lilac' }, { top: 'tee-navy-stripe', bottom: 'jeans-blue', shoes: 'trainers-pink', wrist: 'watch-pink' }],
   cosy: [{ top: 'cardigan-brown', bottom: 'jeans-navy', shoes: 'boots-brown', extra: 'clips-cream' }, { top: 'hoodie-cream', bottom: 'tiered-brown-floral', shoes: 'boots-black', extra: 'bow-brown', ears: 'studs-cream', scent: 'orb-brown' }],
 };
-export const COLOURS = { white: ['#fffdf8', '#b9a9a0'], cream: ['#f7e6c8', '#b08a55'], pink: ['#f9b9cd', '#c9487a'], red: ['#d23a3a', '#7d1717'], blue: ['#9cc9ee', '#2c6aa3'], navy: ['#2b3a63', '#94a6da'], green: ['#8fc79a', '#2f6e44'], lilac: ['#cdb8f2', '#6c4bb0'], brown: ['#a9764f', '#5a3519'], black: ['#33303a', '#9a93a8'] };
+export const COLOURS = { white: ['#fffdf8', '#b9a9a0'], cream: ['#f7e6c8', '#b08a55'], pink: ['#f8d0d6', '#a9596c'], red: ['#d23a3a', '#7d1717'], blue: ['#9cc9ee', '#2c6aa3'], navy: ['#2b3a63', '#94a6da'], green: ['#8fc79a', '#2f6e44'], lilac: ['#cdb8f2', '#6c4bb0'], brown: ['#a9764f', '#5a3519'], black: ['#33303a', '#9a93a8'] };
 export const garment = (v) => { const [g, c, p] = v.split('-'), [a, b] = COLOURS[c] || COLOURS.pink, id = PATTERNS[p] && `pt-${c}-${p}`; return `<svg viewBox="0 0 100 100" aria-hidden="true">${id ? `<pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0h12v12H0Z" fill="${a}"/>${PATTERNS[p].replaceAll('"S"', `"${b}"`)}</pattern>` : ''}${(G[g] || '').replaceAll('"C"', id ? `"url(#${id})"` : `"${a}"`).replaceAll('"S"', `"${b}"`)}</svg>`; };
 
 // ---------- the older child's cover: a satin bow and a pattern, no cartoon ----------
