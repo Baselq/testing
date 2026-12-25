@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;
+:root{--car:#1f6fe0;color-scheme:light dark;
 --sky1:light-dark(#38a9e4,#142a55);--sky2:light-dark(#c9eefb,#d9705f);--sun:light-dark(#ffd24a,#fff1cf);--cloud:light-dark(#fff,#e7a08d);
 --hill1:light-dark(#2f9e6e,#123c3a);--hill2:light-dark(#7ccb8f,#1f5550);--line:light-dark(#17324d,#fdeedd);--shade:#17324d2e;--knot:light-dark(#fff,#fff1cf);
 --kite:#e8432a;--kite2:#ffc52e;--kite3:#0f8f86;--p1:light-dark(#0b6fb8,#4fa9e8);--p2:#e23c6b;--big:#ffb81c;--little:light-dark(#0f8f86,#36c2b4);
@@ -97,7 +97,7 @@ p.nextup{margin:0;max-width:none}.nowrow{padding-bottom:6px}.nowrow .quiet{margi
 .begin{background:var(--warm);margin:0;padding:22px 20px}.begin ol{margin:0;padding:0;list-style:none;display:grid;gap:18px}.begin li p{margin:4px 0 10px}.begin b{font-size:18px}.begin .done{color:var(--mute)}.begin i{font-style:normal;font-weight:600;font-size:14px}.begin button:not(.main){background:var(--bg)}
 
 /* ---- the older child's side: a cover, a serif, thin lines. Nothing here is a cartoon. ---- */
-.for-little{--car:#1f6fe0}.for-little.look-cars{--act:light-dark(#1a5fc4,#7db4ff)}
+.for-little.look-cars{--act:light-dark(#1a5fc4,#7db4ff)}
 .for-big.look-ribbon,.cov.look-ribbon{--cov:light-dark(#fcecec,#3a2029);--pat:light-dark(#fff8f3,#42262f);--b1:#fff6f4;--b2:#f5c9cf;--b3:#d295a0;--bg:light-dark(#fffcfa,#22151a);--soft:light-dark(#fcf1ef,#34222a);--ink:light-dark(#40202a,#fdf0ee);--mute:light-dark(#7d5b63,#d6b6bc);--act:light-dark(#8a3a50,#f6c3cc);--on:light-dark(#fffaf8,#3a1822);--rule:light-dark(#f0d9d9,#553a43);--warm:light-dark(#faf0e2,#47342b);--glass:light-dark(#f7e2e2,#4a313a);--lid:light-dark(#8a3a50,#f0c0c8);--c1:#fdeeed;--c2:#f3c6cd;--ci:#40202a}
 .for-big.look-bunny,.cov.look-bunny{--cov:light-dark(#f8eef4,#1a2338);--pat:light-dark(#c3b3da,#3a4a6e);--b1:#fff6f5;--b2:#f3ccd6;--b3:#cb93a6;--c1:#f7f0fa;--c2:#dccdea;--ci:#2f2750;--bg:light-dark(#fffdfe,#141a2a);--soft:light-dark(#f4eef9,#222c44);--ink:light-dark(#2f2750,#f0f1ff);--mute:light-dark(#675f87,#b5bbd9);--act:light-dark(#77489f,#d7aef2);--rule:light-dark(#ddd1ea,#3a4666);--warm:light-dark(#fdeef2,#40304a);--glass:light-dark(#ebe2f4,#2f3a56);--lid:light-dark(#77489f,#c79be3)}
 .for-big.look-night,.cov.look-night{--cov:#1b1430;--pat:#8a78bd;--b1:#ffe3f0;--b2:#e59ac4;--b3:#86478f}.for-big.look-night .front{color:#fbeaf6}
