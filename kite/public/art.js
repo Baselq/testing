@@ -21,7 +21,7 @@ export function sky(bows, { w = 400, h = 330, show = 14, floor = 0.76, label = '
   ${BACK[look]?.(w, h, ground, k) || ''}<path d="M0 ${ground}Q${w * 0.25} ${ground - h * 0.13} ${w * 0.55} ${ground}T${w} ${ground - h * 0.06}V${h}H0Z" fill="var(--hill2)"/>
   <path d="M0 ${ground + h * 0.07}Q${w * 0.34} ${ground - h * 0.06} ${w * 0.7} ${ground + h * 0.06}T${w} ${ground + h * 0.05}V${h}H0Z" fill="var(--hill1)"/>
   ${toys.map((t, i) => toy(t, w * (0.6 + i * 0.22), ground + h * (0.045 + i * 0.012), k * (h > 500 ? 1.25 : 0.82))).join('')}<path d="M${r1(hx)} ${r1(hy + 8)}Q${r1(w * 0.66)} ${r1(h * 0.68)} ${r1(px + 26 * k)} ${r1(ground - 20 * k)}" fill="none" stroke="var(--line)" stroke-width="1.4"/>
-  ${who(px - 34 * k, 1.05, 'var(--p2)', '#d9a47c', '#2c2320')}${who(px + 34 * k, 0.98, 'var(--p1)', '#e0b08a', '#3b2a22')}${who(px + 11 * k, 0.76, 'var(--big)', '#dda983', '#33251f')}${who(px - 9 * k, 0.52, 'var(--little)', '#e3b48f', '#2f2420')}
+  ${who(px - 34 * k, 1.05, 'var(--p1)', '#d9a47c', '#2c2320')}${who(px + 34 * k, 0.98, 'var(--p2)', '#e0b08a', '#3b2a22')}${who(px + 11 * k, 0.76, 'var(--big)', '#dda983', '#33251f')}${who(px - 9 * k, 0.52, 'var(--little)', '#e3b48f', '#2f2420')}
   <path d="${path}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>${list.map(bow).join('')}
   <g class="kitebox" ${tug ? 'data-do="tug" role="button" tabindex="0" aria-label="Tug the string to say hello"' : ''}><g class="kite" transform="translate(${r1(hx)} ${r1(hy)}) rotate(20) scale(${r1(k)})">${kite(look)}</g></g></svg>`;
 }
