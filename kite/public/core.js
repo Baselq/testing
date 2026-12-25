@@ -94,7 +94,7 @@ export const RULES = {
   // Tomorrow's outfit is a drawing of clothes, never a photo of her. It is hers alone.
   'outfit.set': {
     by: ['big'],
-    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 8 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^([a-z]{2,12}-[a-z]{2,10}(-[a-z]{2,10})?|mine:[a-z0-9-]{8,64})$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 12 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^([a-z]{2,12}-[a-z]{2,10}(-[a-z]{2,10})?|mine:[a-z0-9-]{8,64})$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
     sees: (e, s, m) => m === e.by,
   },
   // Her own clothes, photographed flat. Only she sees them.

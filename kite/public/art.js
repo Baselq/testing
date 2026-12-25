@@ -173,3 +173,11 @@ export function cover(look) {
   <path d="M0 0h640v400H0Z" fill="var(--cov)"/><path d="M0 0h640v400H0Z" fill="url(#p${g})"/><ellipse cx="320" cy="220" rx="260" ry="190" fill="url(#h${g})"/>
   <g class="kitebox satin" data-do="tug" role="button" tabindex="0" aria-label="Pull the ribbon to say hello"><g transform="translate(320 206)">${side(g)}<g transform="scale(-1 1)">${side(g)}</g><path d="M-19-19C-7-26 7-26 19-19 25-6 25 14 18 24 7 30-7 30-18 24-25 14-25-6-19-19Z" fill="url(#l${g})"/><path d="M-8-18c-4 14-4 26 0 40M7-18c4 14 4 26 0 40" stroke="var(--b3)" stroke-opacity=".6" stroke-width="2" fill="none"/></g></g></svg>`;
 }
+
+/** How are you today, as a small line-drawn bunny. */
+const MOOD = {
+  happy: '<path d="M17 37q3-4 6 0M33 37q3-4 6 0M24 43q4 5 8 0"/>', calm: '<path d="M17 37q3 3 6 0M33 37q3 3 6 0M25 44h6"/>',
+  sad: '<path d="M17 38h5M34 38h5M24 47q4-5 8 0"/><path class="f" d="M38 42q4 6 0 7-4-1 0-7Z"/>', cross: '<path d="m16 34 7 3M40 34l-7 3M24 46q4-3 8 0"/>',
+  scared: '<circle cx="20" cy="37" r="2.6"/><circle cx="36" cy="37" r="2.6"/><path d="M24 46q2-3 4 0t4 0"/>',
+};
+export const bunnyFace = (f) => `<svg class="bun" viewBox="0 0 56 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 25C11 14 11 3 17 3s8 10 7 20M37 25C45 14 45 3 39 3s-8 10-7 20"/><path d="M28 22c-13 0-20 7-20 17s8 17 20 17 20-7 20-17-7-17-20-17Z"/><path class="c" d="M12 44h4M40 44h4"/>${MOOD[f]}</svg>`;

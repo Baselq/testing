@@ -1,9 +1,11 @@
 import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, snugNow, outingNow, LEAVE } from './core.js';
 import { SPARKS, threeOutings } from './sparks.js';
-import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS, PATTERNS, STYLES, cover } from './art.js';
+import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS, PATTERNS, STYLES, cover, bunnyFace } from './art.js';
 import { play } from './sound.js';
 import { roundsFor } from './games.js';
 import { api } from './store.js';
+
+const MORE = { extra: ['extra', 'extrab', 'extrac'], ears: ['ears', 'earsb'], wrist: ['wrist', 'wristb', 'wristc'] }, placesOf = (k) => MORE[k] || [k];
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let unit = ''; // the family's currency, if they set one
@@ -265,7 +267,7 @@ export class Door {
       ${sent.map((i) => `<p class="yes">You invited ${esc(s.names[i.to])}: “${esc(i.text)}”. Waiting for a yes.</p>`).join('')}
       ${mine ? `<p class="yes">${esc(s.names[mine.to])} said yes to “${esc(mine.text)}”.</p>` : ''}
       ${inv.map((i) => `<div class="req"><p><b>${esc(s.names[i.by])}</b> invited you: ${esc(i.text)}</p>${btn('yes-invite:' + i.id, 'Yes', 'main')}</div>`).join('')}</section>
-    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2 class="gap">How’s today?</h2><div class="chips mood">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-pressed="${f === felt}">${f}</button>`).join('')}</div><p class="quiet" role="status">${felt ? `<b>Shared.</b> ${esc(s.names.p1)} and ${esc(s.names.p2)} can see it. If it changes, tap another.` : `Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.`}</p></section></div>
+    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2 class="gap">How’s today?</h2><div class="chips mood">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-pressed="${f === felt}">${bunnyFace(f)}<span>${f}</span></button>`).join('')}</div><p class="quiet" role="status">${felt ? `<b>Shared.</b> ${esc(s.names.p1)} and ${esc(s.names.p2)} can see it. If it changes, tap another.` : `Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.`}</p></section></div>
     <div class="row pad">${btn('sheet:bow', icon('plus') + 'Tie a bow')}${btn('sheet:sees', 'What can my parents see?')}</div>`;
   }
   /** One outing: offered by a parent, chosen by her. After that it is in both calendars, so to speak. */
@@ -291,9 +293,20 @@ export class Door {
   cards() { const mine = interests(this.s).big, own = SPARKS.filter((x) => x.pic && x.for === 'big'); const list = own.filter((x) => x.loves.some((l) => mine.includes(l))); return (list.length ? list : own).slice(0, 4).map((x) => btn('card:' + x.id, `<span>${esc(x.title)}</span><small>${x.mins} min</small>`)).join(''); }
 
   // ---------- her day: tomorrow's outfit and one short study session. Neither unlocks the other. ----------
+  /** What is on right now, and which places a kind of piece can fill: one top, but several accessories. */
+  worn() { return { ...(this.f.wear || this.s.outfits[this.target()]?.wear) }; }
+  /** The piece a colour applies to: the last one added, else the last one there. */
+  piece(w, slot) { const on = placesOf(slot).filter((k) => w[k]); return on.includes(this.f.last) ? this.f.last : on.at(-1); }
+  /** Tap once to put it on, again to take it off. */
+  put(same, v) {
+    const f = this.f, w = this.worn(), all = placesOf(f.occ), on = all.find((k) => w[k] && same(w[k])), free = all.length === 1 ? all[0] : all.find((k) => !w[k]);
+    if (on) delete w[on]; else if (free) { w[free] = v; f.last = free; } else return this.say(`${all.length} is the most here. Tap one to take it off.`);
+    if (v.startsWith('dress-') && !on) delete w.bottom;
+    f.wear = w; this.draw();
+  }
   target() { return dayKey(Date.now() + (this.f.when === 'today' ? 0 : DAY)); }
   big_day() {
-    const s = this.s, f = this.f, day = this.target(), saved = s.outfits[day], wear = f.wear || saved?.wear || {}, st = nextStudy(s, Date.now()), t = this.timer(), slot = f.occ;
+    const s = this.s, f = this.f, day = this.target(), saved = s.outfits[day], wear = f.wear || saved?.wear || {}, st = nextStudy(s, Date.now()), t = this.timer(), slot = f.occ, on = (k) => placesOf(k).filter((x) => wear[x]).map((x) => wear[x]), has = on(slot), last = wear[this.piece(wear, slot)], look = Object.keys(STYLES).find((x) => STYLES[x].some((o) => o.top === wear.top && o.shoes === wear.shoes)), said = (v) => (v.startsWith('mine:') ? 'my own' : v.replaceAll('-', ', '));
     const done = s.studied.filter((x) => daysAgo(x.at) === 0), subject = f.subject ?? st.today?.subject ?? '';
     const study = t ? `<div class="clock"><p class="big" data-end="${t.end}">${this.clock(t)}</p><p>${esc(t.subject)}. Leave Kite open, it will chime.</p>${btn('study-stop', 'I’m done')}</div>`
       : f.after ? `<form data-do="study-save"><h3>${esc(f.after.subject)}: done</h3><label for="big-stuck">What stuck? Say it without looking.</label><input id="big-stuck" name="stuck" maxlength="200" autocomplete="off" value="${esc(f.stuck)}"><div class="row"><button class="main">Save</button></div></form>`
@@ -302,11 +315,12 @@ export class Door {
     return `<header class="top"><h1>My day</h1><p>A little ready now, and the rest is easy.</p></header>
     ${this.landing()}
     <div class="cols"><section class="wearing"><h2>What I’m wearing</h2>${chips('when', [['tomorrow', 'Tomorrow'], ['today', 'Today']], f.when || 'tomorrow', 'Which day')}
-      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => wear[k] === undefined && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${wear[k] ? ': ' + (wear[k].startsWith('mine:') ? 'my own' : wear[k].replaceAll('-', ', ')) : ', empty'}">${wear[k] ? this.wearing(wear[k]) : `<span>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extra', ears: 'Earrings', wrist: 'Wrist', scent: 'Perfume' }[k]}</span>`}</button>`).join('')}</div>
-      <div class="closet" role="group" aria-label="Choose"><label class="addpiece">${icon('camera')}<span>Mine</span><input type="file" name="piece" accept="image/*"></label>${s.pieces.filter((p) => p.slot === slot).reverse().map((p) => `<button type="button" data-do="own:${p.photo}" aria-pressed="${wear[slot] === 'mine:' + p.photo}" aria-label="My own">${this.wearing('mine:' + p.photo)}</button>`).join('')}${CLOTHES[slot].map((g) => `<button type="button" data-do="wear:${g}" aria-pressed="${wear[slot]?.startsWith(g + '-') || false}" aria-label="${g}">${garment(g + '-' + f.col + (['top', 'bottom'].includes(slot) && f.pat ? '-' + f.pat : ''))}</button>`).join('')}</div>
+      <div class="rail" aria-label="Outfit">${Object.keys(CLOTHES).map((k) => !wear[k] && k === 'bottom' && wear.top?.startsWith('dress') ? '' : `<button type="button" class="${k}" data-do="set:occ=${k}" aria-pressed="${slot === k}" aria-label="${k}${on(k).length ? ': ' + on(k).map(said).join(' and ') : ', empty'}">${on(k).length > 1 ? `<div class="many">${on(k).map((v) => this.wearing(v)).join('')}</div>` : on(k).length ? this.wearing(on(k)[0]) : `<span class="hint">${garment({ top: 'collar', bottom: 'skirt', shoes: 'mary', extra: 'bow', ears: 'drops', wrist: 'charms', scent: 'flacon' }[k] + '-white')}<em>${{ top: 'Top', bottom: 'Bottom', shoes: 'Shoes', extra: 'Extras', ears: 'Earrings', wrist: 'Wrist', scent: 'Perfume' }[k]}</em></span>`}</button>`).join('')}</div>
+      <div class="closet" role="group" aria-label="Choose"><label class="addpiece">${icon('camera')}<span>Mine</span><input type="file" name="piece" accept="image/*"></label>${s.pieces.filter((p) => p.slot === slot).reverse().map((p) => `<button type="button" data-do="own:${p.photo}" aria-pressed="${has.includes('mine:' + p.photo)}" aria-label="My own">${this.wearing('mine:' + p.photo)}</button>`).join('')}${CLOTHES[slot].map((g) => `<button type="button" data-do="wear:${g}" aria-pressed="${has.some((v) => v.startsWith(g + '-'))}" aria-label="${g}">${garment(g + '-' + f.col + (['top', 'bottom'].includes(slot) && f.pat ? '-' + f.pat : ''))}</button>`).join('')}</div>
+      ${placesOf(slot).length > 1 ? `<p class="quiet">Up to ${placesOf(slot).length} together. Tap one again to take it off.</p>` : ''}
       <div class="dyes" role="group" aria-label="Colour">${Object.entries(COLOURS).map(([c, [a]]) => `<button type="button" data-do="dye:${c}" aria-pressed="${f.col === c}" aria-label="${c}" style="--d:${a}"></button>`).join('')}</div>
       ${['top', 'bottom'].includes(slot) ? `<div class="chips" role="group" aria-label="Pattern">${Object.keys(PATTERNS).map((p) => `<button type="button" data-do="pattern:${p}" aria-pressed="${(f.pat || 'plain') === p}">${p}</button>`).join('')}</div>` : ''}
-      <div class="row">${btn('outfit', saved && !f.wear ? 'Laid out' : 'Lay it out', saved && !f.wear ? '' : 'main')}${wear[slot]?.startsWith('mine:') ? btn('unpiece:' + wear[slot].slice(5), 'Delete this photo', 'link') : ''}</div><div class="chips moods" role="group" aria-label="Show me a look">${s.pieces.length ? btn('mine', 'From my clothes') : ''}${Object.keys(STYLES).map((x) => btn('style:' + x, x)).join('')}</div>${this.week()}
+      <div class="row">${btn('outfit', saved && !f.wear ? 'Laid out' : 'Lay it out', saved && !f.wear ? '' : 'main')}${last?.startsWith('mine:') ? btn('unpiece:' + last.slice(5), 'Delete this photo', 'link') : ''}</div><div class="chips moods" role="group" aria-label="Show me a look">${s.pieces.length ? btn('mine', 'From my clothes') : ''}${Object.keys(STYLES).map((x) => `<button type="button" data-do="style:${x}" aria-pressed="${x === look}">${x}</button>`).join('')}</div>${look ? `<p class="quiet">This is a ${look} look. Tap ${look} again for another one.</p>` : ''}${this.week()}
       <p class="quiet">${s.pieces.length < 10 ? 'Make this your real wardrobe: tap Mine and photograph about ten pieces you love, laid flat, nobody in the photo. ' : ''}Only you see your outfits.</p></section>
     <section><h2>One short go at school</h2>${study}
       ${st.soon.length ? `<h3 class="gap">Coming up</h3><ul class="list plain">${st.soon.slice(0, 5).map((x) => `<li><div><p><b>${esc(x.subject)}</b> ${inDays(x.left)}</p></div>${btn('take:' + x.id, 'Remove')}</li>`).join('')}</ul>` : ''}
@@ -318,7 +332,7 @@ export class Door {
     const s = this.s, key = dayKey(Date.now()), n = this.today(), o = s.outfits[key], done = this.ticks(), all = s.steps.every((x) => done.includes(x));
     if (s.ready === key) return `<section class="land"><h2>You’re ready</h2><p>${n ? `${esc(n.what)} at ${n.time}.` : 'The rest of the afternoon is yours.'}</p></section>`;
     return `<section class="land"><h2>${n ? esc(n.what) : 'Home from school'}</h2><p>${n ? `${n.time}, ${wait(until(n))}. ${esc(s.names[n.by])} is looking forward to it.` : 'Five minutes first, then the sofa.'}</p>
-      <div class="landin">${o ? `<div class="mini" aria-label="Today’s outfit">${Object.keys(CLOTHES).filter((k) => o.wear[k]).map((k) => this.wearing(o.wear[k])).join('')}</div>` : ''}<ul class="steps2">${s.steps.map((x, i) => `<li><button type="button" data-do="step:${i}" aria-pressed="${done.includes(x)}"><i>${done.includes(x) ? '✓' : ''}</i>${esc(x)}</button></li>`).join('')}</ul></div>
+      <div class="landin">${o ? `<div class="mini" aria-label="Today’s outfit">${Object.keys(CLOTHES).flatMap(placesOf).filter((k) => o.wear[k]).map((k) => this.wearing(o.wear[k])).join('')}</div>` : ''}<ul class="steps2">${s.steps.map((x, i) => `<li><button type="button" data-do="step:${i}" aria-pressed="${done.includes(x)}"><i>${done.includes(x) ? '✓' : ''}</i>${esc(x)}</button></li>`).join('')}</ul></div>
       <div class="row">${btn('ready', 'I’m ready', all ? 'main' : '')}${btn('sheet:steps', 'Change my steps', 'link')}</div></section>`;
   }
   sheet_steps() { const v = this.f.steps ?? this.s.steps.join('\n'); return `<h2 tabindex="-1">My steps</h2><p>Your list, your order. One on each line, five at most.</p><form data-do="steps"><textarea id="big-steps" name="steps" rows="5" aria-label="My steps">${esc(v)}</textarea><button class="main">Save</button></form>`; }
@@ -472,7 +486,7 @@ export class Door {
 
   // ---------- what the buttons do ----------
   async photo(input) { const f = input.files[0]; if (!f) return;
-    if (input.name === 'piece') { const slot = this.f.occ; try { const id = await this.store.addPhoto(f); if (this.send('piece.added', { slot, photo: id })) { this.f.wear = { ...(this.f.wear || this.s.outfits[this.target()]?.wear), [slot]: 'mine:' + id }; this.draw(); } } catch { this.say('That photo could not be added. Try another one.'); } return; }
+    if (input.name === 'piece') { const slot = this.f.occ; try { const id = await this.store.addPhoto(f); if (this.send('piece.added', { slot, photo: id })) { const w = this.worn(), all = placesOf(slot), k = all.find((x) => !w[x]) || all.at(-1); w[k] = 'mine:' + id; this.f.last = k; this.f.wear = w; this.draw(); } } catch { this.say('That photo could not be added. Try another one.'); } return; }
     try { this.f.photo = await this.store.addPhoto(f); } catch { this.say('That photo could not be added. Try another one.'); } this.draw(); }
   run(what, el) {
     const cut = what.indexOf(':'), act = cut < 0 ? what : what.slice(0, cut), arg = cut < 0 ? '' : what.slice(cut + 1), f = this.f, clear = (...k) => { k.forEach((x) => delete f[x]); this.html = null; };
@@ -504,7 +518,7 @@ export class Door {
       goal: () => { if (this.send('goal.set', { name: f.gname || '', amount: amount('gcost') })) { clear('gname', 'gcost'); this.close(); } },
       invite: () => { if (this.send('invite.sent', { to: f.to2 || 'p1', text: f.invite || '' })) { clear('invite'); el.querySelector('input').blur(); this.draw(); this.say('Invited.'); } },
       'idea-big': () => { const to = f.to2 || 'p1'; f.ib = (f.ib ?? -1) + 1; f.invite = pickSpark(SPARKS, { child: to === 'little' ? 'both' : 'big', mins: 40, energy: 3, loves: interests(this.s) }, this.s.bows, f.ib).title; this.draw(); },
-      feel: () => arg !== this.felt() && this.send('feeling.shared', { face: arg }, 'Shared.'),
+      feel: () => arg !== this.felt() && this.send('feeling.shared', { face: arg }, 'Shared.') && play('tie'),
       ask: () => { if (this.send('ask.sent', { to: f.to, text: f.ask || '', reply: f.reply })) { clear('ask'); el.querySelector('textarea').blur(); this.draw(); this.say('Sent.'); } },
       split: () => { const d = Object.fromEntries(JARS.map((j) => [j, f['j-' + j] ? cents(f['j-' + j]) : 0])); if (this.send('money.split', d)) { clear('j-spend', 'j-save', 'j-give'); document.activeElement?.blur(); this.draw(); this.say('In the jars.'); } },
       wish: () => { if (this.send('wish.added', { what: f.what || '', amount: amount('cost'), ...(f.skin ? { skin: true } : {}) })) { clear('what', 'cost', 'skin'); this.draw(); this.say('Kept. Only you can see it.'); } },
@@ -520,14 +534,14 @@ export class Door {
       'loves-save': () => { if (arg === 'big' && !this.s.looks.big) this.send('look.set', { member: 'big', look: 'ribbon' }); if (this.send('loves.set', { member: arg, loves: f.loves || [] })) { clear('loves', 'own'); this.close(); this.flyIn(); } },
       card: () => { const c = spark(arg); if (this.send('invite.sent', { to: PARENTS.includes(f.to2) ? f.to2 : 'p1', text: c.title })) { play('tie'); this.say(`${this.s.names[PARENTS.includes(f.to2) ? f.to2 : 'p1']} has your invitation.`); } },
       start: () => { f.ask = arg; this.draw(); const a = this.root.querySelector('#big-ask'); a.focus(); a.setSelectionRange(arg.length, arg.length); },
-      wear: () => { const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; f.wear = { ...cur, [f.occ]: `${arg}-${f.col}${['top', 'bottom'].includes(f.occ) && f.pat && f.pat !== 'plain' ? '-' + f.pat : ''}` }; if (arg === 'dress') delete f.wear.bottom; this.draw(); },
-      dye: () => { f.col = arg; const cur = f.wear || this.s.outfits[this.target()]?.wear || {}; if (cur[f.occ] && !cur[f.occ].startsWith('mine:')) { const [g, , p] = cur[f.occ].split('-'); f.wear = { ...cur, [f.occ]: [g, arg, p].filter(Boolean).join('-') }; } this.draw(); },
+      wear: () => this.put((v) => v.startsWith(arg + '-'), `${arg}-${f.col}${['top', 'bottom'].includes(f.occ) && f.pat && f.pat !== 'plain' ? '-' + f.pat : ''}`),
+      dye: () => { f.col = arg; const cur = this.worn(), k = this.piece(cur, f.occ), v = cur[k]; if (v && !v.startsWith('mine:')) { const [g, , p] = v.split('-'); f.wear = { ...cur, [k]: [g, arg, p].filter(Boolean).join('-') }; } this.draw(); },
       style: () => { const all = STYLES[arg]; f.sty = f.sty?.[0] === arg ? [arg, (f.sty[1] + 1) % all.length] : [arg, 0]; f.wear = { ...all[f.sty[1]] }; play('tug'); this.draw(); },
       pattern: () => { f.pat = arg; const cur = f.wear || this.s.outfits[this.target()]?.wear || {}, v = cur[f.occ]; if (v && !v.startsWith('mine:')) f.wear = { ...cur, [f.occ]: v.split('-').slice(0, 2).join('-') + (arg === 'plain' ? '' : '-' + arg) }; this.draw(); },
       // An outfit from what she owns, leaving out what she already wore or planned this week when there is a choice.
       mine: () => { const at = Date.now(), lately = new Set(Object.entries(this.s.outfits).filter(([d]) => Math.abs(Date.parse(d) - at) < 7 * 864e5 && d !== this.target()).flatMap(([, o]) => Object.values(o.wear))), w = {}; for (const k of Object.keys(CLOTHES)) { const all = this.s.pieces.filter((p) => p.slot === k).map((p) => 'mine:' + p.photo), other = all.filter((v) => v !== f.wear?.[k]), fresh = other.filter((v) => !lately.has(v)), from = fresh.length ? fresh : other.length ? other : all; if (from.length) w[k] = from[Math.floor(Math.random() * from.length)]; } f.wear = w; play('tug'); this.draw(); },
-      own: () => { const cur = { ...(f.wear || this.s.outfits[this.target()]?.wear) }; if (cur[f.occ] === 'mine:' + arg) delete cur[f.occ]; else cur[f.occ] = 'mine:' + arg; f.wear = cur; this.draw(); },
-      unpiece: () => { const p = this.s.pieces.find((x) => x.photo === arg); if (p && this.send('removed', { id: p.id }, 'Deleted.')) { if (f.wear) { delete f.wear[f.occ]; } this.draw(); } },
+      own: () => this.put((v) => v === 'mine:' + arg, 'mine:' + arg),
+      unpiece: () => { const p = this.s.pieces.find((x) => x.photo === arg); if (p && this.send('removed', { id: p.id }, 'Deleted.')) { const w = this.worn(), k = Object.keys(w).find((x) => w[x] === 'mine:' + arg); if (k) { delete w[k]; f.wear = w; } this.draw(); } },
       outfit: () => { const w = f.wear || this.s.outfits[this.target()]?.wear; if (!w || !Object.keys(w).length) return this.say('Tap something to wear first.'); if (this.send('outfit.set', { date: this.target(), wear: w })) { clear('wear'); this.draw(); play('tie'); this.say('Laid out. One less thing in the morning.'); } },
       step: () => { const x = this.s.steps[+arg], t = this.ticks(); this.ticks(t.includes(x) ? t.filter((y) => y !== x) : [...t, x]); if (!t.includes(x)) play('tug'); this.draw(); },
       ready: () => { if (this.send('ready.said', { date: dayKey(Date.now()) })) { play('tie'); this.say('They know. Nice one.'); } },
