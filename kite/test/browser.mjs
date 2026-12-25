@@ -14,13 +14,21 @@ const device = async (w, h) => { const c = await b.newContext({ viewport: { widt
 try {
   const mum = await device(390, 844), big = await device(820, 1180), little = await device(1180, 820);
   await mum.goto(URL_ + '#setup'); await mum.fill('#pair-code', 'local-test-code-1'); await mum.click('.pairing .main');
-  await mum.waitForSelector('.hero');
+  await mum.waitForSelector('text=Welcome to Kite'); await mum.fill('#p1-n-big', 'Maya'); await mum.click('.sheet .main'); await mum.waitForSelector('.hero'); await mum.waitForSelector('.sheet', { state: 'detached' });
   const pair = async (p, member) => {
     await mum.click('[data-do=settings]'); await mum.click(`[data-do="code:${member}"]`);
     const code = await mum.textContent('.code'); await mum.click('.x');
     await p.goto(URL_); await p.fill('#pair-code', code); await p.click('.pairing .main'); await p.waitForSelector(`.for-${member}`);
   };
   await pair(big, 'big'); await pair(little, 'little'); console.log('ok   three devices paired by code');
+  await big.waitForSelector('text=Hi Maya'); await big.click('[data-do="look:ribbon"]'); await big.click('[data-do="love:fashion"]'); await big.click('[data-do="loves-save:big"]'); await big.waitForSelector('.for-big.look-ribbon');
+  await little.click('[data-do="world:cars"]'); await little.waitForSelector('.look-cars .t-cars');
+  await mum.waitForSelector('.t-cars'); await mum.waitForSelector('.t-ribbon'); console.log('ok   each child picks a world, and it turns up on the parents’ hill');
+  const at = await little.evaluate(() => { const r = document.querySelector('.kite').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await little.mouse.click(...at); await mum.waitForSelector('.toast.on >> text=tugged the string'); console.log('ok   a tug on the string is felt on another device');
+  await big.click('[data-do="tab:day"]'); await big.click('[data-do="wear:dress"]'); await big.click('[data-do=outfit]'); await big.waitForSelector('.week');
+  await big.click('[data-do="tab:jars"]'); await big.fill('#big-what', 'glitter-wish'); await big.fill('#big-cost', '20'); await big.click('[data-do=wish]'); await big.waitForSelector('text=Day 1 of 7');
+  await big.click('[data-do="tab:day"]'); await big.click('[data-do="step:1"]'); await big.click('[data-do=ready]'); await mum.waitForSelector('.toast.on >> text=is ready!'); console.log('ok   “I’m ready” reaches a parent');
+  const seen = await mum.evaluate(() => fetch('/api/sync?since=0').then((r) => r.text())); assert.ok(!seen.includes('dress-') && !seen.includes('glitter-wish')); console.log('ok   outfits and wishes are not sent to a parent');
   await big.click('[data-do="tab:ask"]'); await big.fill('#big-ask', 'Why is the sky <b>blue</b>?'); await big.click('form .main');
   await mum.waitForSelector('text=wants to talk to you'); assert.equal(await mum.locator('q b').count(), 0);
   console.log('ok   a question arrives on the other phone by itself, as plain text');
@@ -35,6 +43,10 @@ try {
   console.log('ok   back online: it reaches the other devices');
   await little.click('[data-do="l:play"]'); await little.click('[data-do^="pick:"]'); await little.waitForSelector('text=Go and find');
   await mum.waitForSelector('text=picked'); console.log('ok   the little one’s choice appears for a parent');
+  const hold = await little.locator('.hold').boundingBox(); await little.mouse.move(hold.x + 40, hold.y + 20); await little.mouse.down(); await little.waitForSelector('.lfive'); await little.mouse.up(); await little.click('.lfive'); await little.waitForSelector('.lyay');
+  await mum.waitForSelector('.toast.on >> text=did it!'); await little.waitForSelector('.ldoor'); console.log('ok   doing it earns a high five, a party and a bow that lands on the parent’s phone');
+  await mum.click('[data-do="tab:today"]'); await mum.click('[data-do="moment:go"]'); await little.waitForSelector('.lroad'); await big.waitForSelector('.nextup >> text=Leaving at', { state: 'attached' }).catch(async () => { await big.click('[data-do="tab:today"]'); await big.waitForSelector('.nextup >> text=Leaving at'); });
+  await mum.click('[data-do="moment:pit"]'); await little.waitForSelector('.lhow'); await mum.click('[data-do="moment:bed"]'); await little.waitForSelector('.lnight'); await mum.click('[data-do="moment:none"]'); await little.waitForSelector('.ldoor'); console.log('ok   one tap from a parent starts leaving, a pit stop or bedtime on the children’s devices');
   await mum.click('.picked button');
   await mum.click('[data-do="tab:money"]'); await mum.fill('#p1-money', '25'); await mum.click('.inline .main');
   await big.click('[data-do="tab:jars"]'); await big.fill('#big-j-spend', '10'); await big.fill('#big-j-save', '15'); assert.match(await big.textContent('.left'), /^0 left/); await big.click('.split .main');

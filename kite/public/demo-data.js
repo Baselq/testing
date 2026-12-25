@@ -1,9 +1,12 @@
-import { DAY } from './core.js';
+import { DAY, dayKey } from './core.js';
 /** An invented fortnight, so the demo opens in the middle of a life and not on an empty screen. */
 export function seed(now) {
   let n = 0; const out = [];
   const add = (daysAgo, by, type, data) => { const e = { id: `sample-${String(++n).padStart(4, '0')}`, at: Math.round(now - daysAgo * DAY), by, type, data }; out.push(e); return e.id; };
   add(20, 'p1', 'member.named', { member: 'big', name: 'Maya' }); add(20, 'p1', 'member.named', { member: 'little', name: 'Leo' });
+  add(20, 'p1', 'home.set', { currency: 'EUR', day: 6 });
+  add(20, 'big', 'look.set', { member: 'big', look: 'bunny' }); add(20, 'little', 'look.set', { member: 'little', look: 'dinos' });
+  add(20, 'big', 'loves.set', { member: 'big', loves: ['art', 'fashion', 'baking', 'cafés'] }); add(20, 'p1', 'loves.set', { member: 'little', loves: ['dinos', 'water', 'trains'] });
   add(19, 'p1', 'fund.goal', { name: 'A night in a tent', amount: 60000 }); add(19, 'p2', 'fund.added', { amount: 25000 });
   add(18, 'big', 'goal.set', { name: 'Drawing tablet', amount: 30000 }); add(18, 'p1', 'money.in', { amount: 20000, note: 'What you had saved' }); add(18, 'big', 'money.split', { spend: 4500, save: 13500, give: 2000 });
   add(13, 'p1', 'bow.added', { text: 'Leo hid under the table for the whole of dinner and we all pretended not to know.', who: ['p1', 'p2', 'big', 'little'] });
@@ -24,6 +27,14 @@ export function seed(now) {
   add(0.4, 'p2', 'headsup.sent', { text: 'Hard day with a friend for Maya. She may not bring it up. Go gently.' });
   add(0.3, 'little', 'feeling.shared', { face: 'happy' }); add(0.25, 'big', 'feeling.shared', { face: 'calm' });
   add(0.2, 'big', 'ask.sent', { to: 'p1', text: 'Can I tell you something without you getting worried?', reply: 'talk' });
-  add(0.1, 'little', 'pick.made', { spark: 'fort' });
+  add(0.1, 'little', 'pick.made', { spark: 'stomp' });
+  const soon = new Date(now + 50 * 6e4); if (dayKey(soon) === dayKey(now)) add(0.03, 'p2', 'next.set', { date: dayKey(now), what: 'Lunch out', time: `${String(soon.getHours()).padStart(2, '0')}:${String(Math.floor(soon.getMinutes() / 5) * 5).padStart(2, '0')}` });
+  const day = (n) => dayKey(now + n * DAY);
+  add(2.1, 'big', 'outfit.set', { date: day(-2), wear: { top: 'hoodie-blue', bottom: 'jeans-navy', shoes: 'trainers-white' } }); add(1.1, 'big', 'outfit.set', { date: day(-1), wear: { top: 'dress-lilac', shoes: 'flats-white' } });
+  add(0.5, 'big', 'outfit.set', { date: day(0), wear: { top: 'cardigan-cream', bottom: 'skirt-brown', shoes: 'boots-brown' } }); add(0.15, 'big', 'outfit.set', { date: day(1), wear: { top: 'blouse-white', bottom: 'skirt-pink', shoes: 'flats-red', extra: 'bow-red' } });
+  add(3, 'big', 'test.added', { subject: 'Maths', date: day(2) }); add(3, 'big', 'test.added', { subject: 'Science', date: day(6) });
+  add(1.2, 'big', 'study.done', { subject: 'Science', mins: 15, stuck: 'Plants make sugar from light, which is basically baking' });
+  add(8, 'big', 'wish.added', { what: 'Vitamin C face serum', amount: 6500, skin: true }); add(2, 'big', 'wish.added', { what: 'Satin hair bows', amount: 1200 });
+  add(0.12, 'little', 'tug.sent', {}); add(0.6, 'p2', 'bow.added', { text: 'Hot chocolate and maths at the same table.', who: ['p2', 'big'], spark: 'sametable' }); add(0.2, 'little', 'bow.added', { text: 'Dinosaur stomp', who: ['little'], spark: 'stomp' });
   return out.sort((a, b) => a.at - b.at);
 }

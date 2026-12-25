@@ -68,7 +68,7 @@ export class LiveStore {
       const known = new Set(this.events.map((e) => e.id));
       const full = this.seq && r.events.some((e) => e.type === 'removed') ? await api('GET', '/api/sync?since=0') : null;
       this.events = full ? full.events : [...this.events, ...r.events.filter((e) => !known.has(e.id))];
-      this.seq = (full || r).seq; this.waiting = false;
+      this.seq = (full || r).seq; this.waiting = false; this.synced = true;
       this.events = this.events.map((e) => (e.type === 'headsup.sent' && Date.now() - e.at > DAY ? { ...e, data: { text: '' } } : e));
     } catch (e) {
       if (e.status === 401) { localStorage.removeItem('kite.cache'); localStorage.removeItem('kite.me'); location.reload(); return; }

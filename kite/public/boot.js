@@ -3,7 +3,9 @@ import { LiveStore, api } from './store.js';
 const root = document.getElementById('app');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 navigator.storage?.persist?.();
-const start = (me) => { document.documentElement.classList.add('ready'); new Door(root, new LiveStore(me), me.member); };
+const start = (me) => { document.documentElement.classList.add('ready'); const store = new LiveStore(me), door = new Door(root, store, me.member);
+  // Ask for names or a look only once we know the family has not chosen them already.
+  const off = store.subscribe(() => { if (store.synced) { off(); setTimeout(() => door.firstRun()); } }); };
 const known = () => { try { return JSON.parse(localStorage.getItem('kite.me')); } catch { return null; } };
 
 function pairing(msg = '') {

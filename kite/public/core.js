@@ -12,6 +12,11 @@ export const KIDS = ['big', 'little'];
 export const JARS = ['spend', 'save', 'give'];
 export const FACES = ['happy', 'calm', 'sad', 'cross', 'scared'];
 export const DAY = 864e5;
+/** Each child's app can look like something they love. All of them are free from the start: a look is a taste, not a prize. */
+export const LOOKS = { big: ['ribbon', 'bunny', 'night', 'sky'], little: ['cars', 'heroes', 'dinos', 'sky'] };
+/** A wish rests this long before the app asks "still want it?". It is a nudge, never a lock. */
+export const WISH_REST = 7 * DAY;
+const TUG_REST = 30e3;
 /** Heads-ups between parents are advice for tonight, not a file on a child. They are deleted after a day. */
 export const HEADSUP_LIFE = DAY;
 
@@ -35,9 +40,89 @@ export const RULES = {
     ok: (d) => (!isMember(d.member) || !text(d.name, 30)) && 'Pick a person and a name up to 30 letters.',
     sees: () => true,
   },
+  'home.set': {
+    by: ['parent'],
+    ok: (d) => (!/^([A-Z]{3})?$/.test(d.currency) && 'Use a three-letter currency, such as EUR.') || (!(Number.isInteger(d.day) && d.day >= 0 && d.day <= 6) && 'Pick a day.'),
+    sees: () => true,
+  },
+  // Moving from one thing to the next, told by the kite and not by a tired voice. Leaving is for everyone; the rest is for the little one.
+  'moment.set': {
+    by: ['parent'],
+    ok: (d) => !['go', 'pit', 'bed', 'none'].includes(d.kind) && 'Unknown moment.',
+    sees: (e, s, m) => m !== 'big' || e.data.kind === 'go' || e.data.kind === 'none',
+  },
+  // Interests are data, because they change. The older child owns hers; a parent keeps the little one's.
+  'loves.set': {
+    by: ['big', 'parent'],
+    ok: (d, s, by) => (!ownsTaste(d.member, by) && 'That is theirs to choose.') || ((!Array.isArray(d.loves) || d.loves.length > 12 || new Set(d.loves).size !== d.loves.length || !d.loves.every((x) => text(x, 24))) && 'Up to twelve, in a word or two each.'),
+    sees: () => true,
+  },
+  'look.set': {
+    by: ['big', 'little', 'parent'],
+    ok: (d, s, by) => (!(ownsTaste(d.member, by) || (by === 'little' && d.member === 'little')) && 'That is theirs to choose.') || (!LOOKS[d.member].includes(d.look) && 'Unknown look.'),
+    sees: () => true,
+  },
+  // How far along the little one is, chosen by a grown-up who knows him, not worked out from a birthday.
+  'grow.set': {
+    by: ['parent'],
+    ok: (d) => ![1, 2, 3].includes(d.step) && 'Pick a step.',
+    sees: () => true,
+  },
+  // A hello with no words and no reply needed. Only the latest one matters.
+  'tug.sent': {
+    by: ['parent', 'big', 'little'],
+    ok: (d, s, by, at) => at - (s.tugs[by] || 0) < TUG_REST && 'The string is still swinging.',
+    sees: () => true,
+  },
+  // Wishes are hers alone until she asks for one.
+  'wish.added': {
+    by: ['big'],
+    ok: (d) => (!text(d.what, 120) && 'What are you wishing for?') || (!money(d.amount) && 'Enter about how much it costs.') || (!(d.skin === undefined || d.skin === true) && 'Bad data.'),
+    sees: (e, s, m) => m === e.by,
+  },
+  'wish.done': {
+    by: ['big'],
+    ok: (d, s) => (!s.wishes.some((w) => w.id === d.wish && !w.done) && 'That wish is not here.') || (!['asked', 'goal', 'letgo'].includes(d.how) && 'Bad data.'),
+    sees: (e, s, m) => m === e.by,
+  },
+  // Tomorrow's outfit is a drawing of clothes, never a photo of her. It is hers alone.
+  'outfit.set': {
+    by: ['big'],
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || ((!d.wear || typeof d.wear !== 'object' || Array.isArray(d.wear) || Object.keys(d.wear).length > 6 || !Object.entries(d.wear).every(([k, v]) => /^[a-z]{2,10}$/.test(k) && /^[a-z]{2,12}-[a-z]{2,10}$/.test(v))) && 'Pick something to wear.') || (!optText(d.note, 80) && 'That note is too long.'),
+    sees: (e, s, m) => m === e.by,
+  },
+  // Coming home: a parent says what there is to look forward to, she decides her own steps, and says when she is ready.
+  'next.set': {
+    by: ['parent'],
+    ok: (d) => (!isDate(d.date) && 'Pick a day.') || (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) && 'What time?') || (!text(d.what, 60) && 'What is there to look forward to?'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  'steps.set': {
+    by: ['big'],
+    ok: (d) => (!Array.isArray(d.steps) || !d.steps.length || d.steps.length > 5 || !d.steps.every((x) => text(x, 40))) && 'One to five short steps.',
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  'ready.said': {
+    by: ['big'],
+    ok: (d, s) => (!isDate(d.date) && 'Pick a day.') || (s.ready === d.date && 'You already said so today.'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  // School: she writes the plan. Parents see tests and finished sessions, so they can offer company. There are no marks here.
+  'test.added': {
+    by: ['big'],
+    ok: (d) => (!text(d.subject, 30) && 'Which subject?') || (!isDate(d.date) && 'When is it?'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
+  'study.done': {
+    by: ['big'],
+    ok: (d) => (!text(d.subject, 30) && 'Which subject?') || (!(Number.isInteger(d.mins) && d.mins >= 1 && d.mins <= 60) && 'Bad data.') || (!optText(d.stuck, 200) && 'That is too long.'),
+    sees: (e, s, m) => isParent(m) || m === 'big',
+  },
   'bow.added': {
-    by: ['parent', 'big'],
-    ok: (d) =>
+    by: ['parent', 'big', 'little'],
+    // The little one ties a bow by doing the thing he picked. It is about him, and has no photo.
+    ok: (d, s, by) =>
+      (by === 'little' && !(d.spark && d.photo === undefined && Array.isArray(d.who) && d.who.length === 1 && d.who[0] === 'little') && 'Pick a picture first.') ||
       (!text(d.text, 280) && 'Write a few words about it.') ||
       ((!Array.isArray(d.who) || !d.who.length || !d.who.every(isMember) || new Set(d.who).size !== d.who.length) && 'Choose who was there.') ||
       (!optText(d.spark, 40) && 'Unknown idea.') ||
@@ -122,7 +207,7 @@ export const RULES = {
     by: ['big'],
     ok: (d, s) =>
       (!JARS.includes(d.jar) && 'Choose a jar.') || (!money(d.amount) && 'Enter an amount.') ||
-      (!text(d.what, 120) && 'Say what it is for.') ||
+      (!text(d.what, 120) && 'Say what it is for.') || (!(d.skin === undefined || d.skin === true) && 'Bad data.') ||
       (d.amount > s.money[d.jar] && 'There is not enough in that jar yet.'),
     sees: (e, s, m) => isParent(m) || m === 'big',
   },
@@ -158,7 +243,9 @@ export const RULES = {
     sees: (e, s, m) => { const t = s.index[e.data.id]; return !!t && canSee(t, s, m); },
   },
 };
-const REMOVABLE = ['bow.added', 'ask.sent', 'invite.sent', 'promise.made', 'headsup.sent'];
+const ownsTaste = (member, by) => (member === 'big' && by === 'big') || (member === 'little' && isParent(by));
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v));
+const REMOVABLE = ['test.added', 'bow.added', 'ask.sent', 'invite.sent', 'promise.made', 'headsup.sent'];
 
 export function emptyState() {
   return {
@@ -166,6 +253,7 @@ export function emptyState() {
     bows: [], asks: [], invites: [], promises: [], headsups: [], feelings: [], picks: [],
     money: { unsorted: 0, spend: 0, save: 0, give: 0, requests: [], goal: null, log: [] },
     fund: { name: '', amount: 0, saved: 0 },
+    home: null, moment: null, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
     index: {}, // id -> { id, type, by, data }
   };
 }
@@ -176,6 +264,20 @@ export function apply(s, e) {
   s.index[e.id] = e;
   switch (e.type) {
     case 'member.named': s.names[d.member] = d.name.trim(); break;
+    case 'home.set': s.home = { currency: d.currency, day: d.day }; break;
+    case 'loves.set': s.loves[d.member] = d.loves.map((x) => x.trim()); break;
+    case 'look.set': s.looks[d.member] = d.look; break;
+    case 'moment.set': s.moment = d.kind === 'none' ? null : { id: e.id, kind: d.kind, at: e.at, by: e.by }; break;
+    case 'grow.set': s.grow = d.step; break;
+    case 'tug.sent': s.tugs[e.by] = Math.max(e.at, s.tugs[e.by] || 0); break;
+    case 'outfit.set': s.outfits[d.date] = { wear: d.wear, note: d.note || '' }; break;
+    case 'next.set': s.next = { date: d.date, time: d.time, what: d.what, by: e.by }; break;
+    case 'steps.set': s.steps = d.steps.map((x) => x.trim()); break;
+    case 'ready.said': s.ready = d.date; break;
+    case 'test.added': s.tests.push(item); break;
+    case 'study.done': s.studied.push(item); break;
+    case 'wish.added': s.wishes.push(item); break;
+    case 'wish.done': { const w = s.wishes.find((x) => x.id === d.wish); if (w) w.done = d.how; break; }
     case 'bow.added': s.bows.push(item); break;
     case 'ask.sent': s.asks.push({ ...item, answers: [] }); break;
     case 'ask.answered': s.asks.find((x) => x.id === d.ask)?.answers.push(item); break;
@@ -197,7 +299,7 @@ export function apply(s, e) {
     case 'goal.set': s.money.goal = { name: d.name, amount: d.amount }; break;
     case 'fund.goal': s.fund.name = d.name; s.fund.amount = d.amount; break;
     case 'fund.added': s.fund.saved += d.amount; break;
-    case 'removed': for (const k of ['bows', 'asks', 'invites', 'promises', 'headsups']) s[k] = s[k].filter((x) => x.id !== d.id); break;
+    case 'removed': for (const k of ['tests', 'bows', 'asks', 'invites', 'promises', 'headsups']) s[k] = s[k].filter((x) => x.id !== d.id); break;
   }
   return s;
 }
@@ -211,7 +313,7 @@ export function refuse(e, state) {
   if (typeof e.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(e.id)) return 'Bad id.';
   if (!isMember(e.by) || !rule.by.includes(MEMBERS[e.by].role)) return 'This is not yours to do.';
   if (!e.data || typeof e.data !== 'object' || Array.isArray(e.data)) return 'Bad data.';
-  return rule.ok(e.data, state, e.by) || null;
+  return rule.ok(e.data, state, e.by, e.at) || null;
 }
 
 export function canSee(e, state, member) {
@@ -230,21 +332,45 @@ export function lastAlone(state, parent, child) {
 
 export const freshHeadsups = (state, now) => state.headsups.filter((h) => now - h.at < HEADSUP_LIFE);
 
+/** A calendar day on this device, as YYYY-MM-DD. */
+export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const daysUntil = (date, now) => Math.round((Date.parse(date) - Date.parse(dayKey(now))) / DAY);
+
 /**
- * Choose one idea. Leaves out what was done lately, and leans toward kinds of time that have been missing.
+ * The next useful small session: short and spread out, because several short goes beat one long night.
+ * Suggested on days 6, 4, 2 and 1 before a test, and not on a day when that subject is already done.
+ */
+/** Five minutes to leave, then a short while to get out of the door. The others stay up as long as they plausibly last. */
+export const LEAVE = 5 * 60e3;
+const LASTS = { go: 12 * 60e3, pit: 15 * 60e3, bed: 60 * 60e3 };
+export const momentNow = (s, now) => (s.moment && now - s.moment.at < LASTS[s.moment.kind] ? s.moment : null);
+
+export function nextStudy(state, now) {
+  const today = dayKey(now), done = (t) => state.studied.some((x) => dayKey(x.at) === today && x.subject.toLowerCase() === t.subject.toLowerCase());
+  const soon = state.tests.map((t) => ({ ...t, left: daysUntil(t.date, now) })).filter((t) => t.left >= 0).sort((a, b) => a.left - b.left);
+  return { soon, today: soon.find((t) => [6, 4, 2, 1].includes(t.left) && !done(t)) || null };
+}
+
+/** What each child is into now: what was written down, plus the world the little one chose. */
+export const interests = (state) => Object.fromEntries(KIDS.map((k) => [k, [...new Set([...state.loves[k], state.looks[k]].filter(Boolean).map((x) => x.toLowerCase()))]]));
+
+/**
+ * Choose one idea. Ideas made for an interest appear only while a child has it, so they leave when the interest does.
+ * Leaves out what was done lately, and leans toward kinds of time that have been missing.
  * `turn` steps through the shortlist, so "another idea" never repeats until the list is used up.
  */
-export function pickSpark(sparks, { child, mins, energy }, bows, turn = 0) {
+export function pickSpark(sparks, { child, mins, energy, loves = {} }, bows, turn = 0) {
+  const hits = (s) => (s.loves || []).filter((x) => (child === 'both' ? KIDS : [child]).some((k) => loves[k]?.includes(x))).length;
   const recent = bows.slice(-12);
   const done = new Set(recent.map((b) => b.spark).filter(Boolean));
   const kinds = {};
   for (const b of recent) { const s = sparks.find((x) => x.id === b.spark); if (s) kinds[s.kind] = (kinds[s.kind] || 0) + 1; }
-  const fits = (s) => (child === 'both' ? s.for === 'both' : s.for === child || s.for === 'both') && s.mins <= mins;
+  const fits = (s) => (child === 'both' ? s.for === 'both' : s.for === child || s.for === 'both') && s.mins <= mins && (!s.loves || hits(s) > 0);
   let list = sparks.filter((s) => fits(s) && s.energy <= energy && !done.has(s.id));
   if (!list.length) list = sparks.filter(fits);
   if (!list.length) return null;
   // Best match first: missing kinds, then made for this child, then uses the time there is.
-  const score = (s) => (kinds[s.kind] || 0) * 10 + (s.for === child ? 0 : 3) + Math.abs(mins - s.mins) / 10 + Math.abs(energy - s.energy);
+  const score = (s) => -6 * hits(s) + (kinds[s.kind] || 0) * 10 + (s.for === child ? 0 : 3) + Math.abs(mins - s.mins) / 10 + Math.abs(energy - s.energy);
   list = list.map((s, i) => [score(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
   return list[turn % list.length];
 }

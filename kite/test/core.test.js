@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, apply, refuse, canSee, lastAlone, pickSpark, freshHeadsups, emptyState, MEMBERS, RULES, DAY } from '../public/core.js';
+import { RULES, apply, emptyState, replay, refuse, canSee, lastAlone, freshHeadsups, pickSpark, nextStudy, MEMBERS, DAY } from '../public/core.js';
 import { SPARKS } from '../public/sparks.js';
 
 let n = 0;
@@ -62,7 +62,9 @@ test('money never appears, vanishes or goes below zero', () => {
 test('children cannot act as parents, and nobody can invent event types', () => {
   const s = emptyState();
   assert.match(refuse(ev('big', 'money.in', { amount: 100 }), s), /not yours/);
-  assert.match(refuse(ev('little', 'bow.added', { text: 'x', who: ['little'] }), s), /not yours/);
+  assert.match(refuse(ev('little', 'bow.added', { text: 'x', who: ['little'] }), s), /Pick a picture/);
+  assert.match(refuse(ev('little', 'bow.added', { text: 'x', spark: 'ramp', who: ['big'] }), s), /Pick a picture/);
+  assert.equal(refuse(ev('little', 'bow.added', { text: 'Fast ramp', spark: 'ramp', who: ['little'] }), s), null);
   assert.match(refuse(ev('p1', 'constructor', {}), s), /Unknown/);
   assert.match(refuse(ev('nobody', 'bow.added', { text: 'x', who: ['p1'] }), s), /not yours/);
   assert.ok(refuse(ev('p1', 'bow.added', { text: 'x', who: ['__proto__'] }), s));
@@ -105,4 +107,61 @@ test('the idea picker always answers, fits the time, and does not repeat what wa
 test('every rule names its writers and readers', () => {
   for (const [k, r] of Object.entries(RULES)) assert.ok(r.by.length && r.ok && r.sees, k);
   assert.deepEqual(replay([]).bows, []);
+});
+
+const T0 = Date.parse('2026-03-02T10:00');
+let k = 0;
+const go = (s, by, type, data, at = T0) => { const e = { id: `extra-${String(++k).padStart(4, '0')}`, at, by, type, data }, no = refuse(e, s); if (!no) apply(s, e); return { no, e }; };
+
+test('children own their looks and interests; a parent only keeps the little one’s', () => {
+  const s = emptyState();
+  assert.ok(go(s, 'p1', 'look.set', { member: 'big', look: 'ribbon' }).no); assert.ok(go(s, 'p1', 'loves.set', { member: 'big', loves: ['maths'] }).no);
+  assert.equal(go(s, 'big', 'look.set', { member: 'big', look: 'ribbon' }).no, null); assert.equal(go(s, 'little', 'look.set', { member: 'little', look: 'cars' }).no, null);
+  assert.ok(go(s, 'little', 'look.set', { member: 'big', look: 'sky' }).no); assert.ok(go(s, 'big', 'look.set', { member: 'big', look: 'dinos' }).no);
+});
+
+test('ideas follow an interest, and leave with it', () => {
+  const all = (loves, child) => { const out = new Set(); for (let t = 0; t < 80; t++) out.add(pickSpark(SPARKS, { child, mins: 40, energy: 3, loves }, [], t).id); return out; };
+  assert.ok(!all({ big: [], little: [] }, 'little').has('ramp')); assert.ok(all({ big: [], little: ['cars'] }, 'little').has('ramp'));
+  assert.ok(all({ big: ['makeup'], little: [] }, 'both').has('heropaint'));
+});
+
+test('outfits and wishes are hers; tests and sessions are shared with parents, never with the sibling', () => {
+  const s = emptyState(), see = (e) => ['p1', 'p2', 'big', 'little'].filter((m) => canSee(e, s, m));
+  assert.deepEqual(see(go(s, 'big', 'outfit.set', { date: '2026-03-03', wear: { top: 'dress-pink' } }).e), ['big']);
+  assert.deepEqual(see(go(s, 'big', 'wish.added', { what: 'Lip balm', amount: 2000, skin: true }).e), ['big']);
+  assert.deepEqual(see(go(s, 'big', 'test.added', { subject: 'Maths', date: '2026-03-04' }).e), ['p1', 'p2', 'big']);
+  assert.ok(go(s, 'big', 'outfit.set', { date: '2026-03-03', wear: { top: '<img src=x>' } }).no); assert.ok(go(s, 'big', 'outfit.set', { date: 'soon', wear: { top: 'tee-red' } }).no);
+  assert.ok(go(s, 'p1', 'study.done', { subject: 'Maths', mins: 15 }).no);
+});
+
+test('study is suggested in short, spaced goes and stops once done', () => {
+  const s = emptyState(); go(s, 'big', 'test.added', { subject: 'Maths', date: '2026-03-08' });
+  const on = (d) => nextStudy(s, Date.parse(`2026-03-0${d}T17:00`)).today?.subject;
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map(on), ['Maths', undefined, 'Maths', undefined, 'Maths', 'Maths', undefined]);
+  go(s, 'big', 'study.done', { subject: 'maths', mins: 10 }, Date.parse('2026-03-04T16:00')); assert.equal(on(4), undefined);
+});
+
+test('a tug rests before the next one', () => {
+  const s = emptyState(); assert.equal(go(s, 'little', 'tug.sent', {}).no, null); assert.ok(go(s, 'little', 'tug.sent', {}, T0 + 1000).no); assert.equal(go(s, 'little', 'tug.sent', {}, T0 + 60e3).no, null);
+});
+
+test('coming home: a parent sets what is next, only she says she is ready, once a day', () => {
+  const s = emptyState();
+  assert.ok(go(s, 'big', 'next.set', { date: '2026-03-02', time: '14:15', what: 'Lunch out' }).no); assert.ok(go(s, 'p1', 'next.set', { date: '2026-03-02', time: '25:00', what: 'Lunch out' }).no);
+  assert.equal(go(s, 'p1', 'next.set', { date: '2026-03-02', time: '14:15', what: 'Lunch out' }).no, null);
+  assert.ok(go(s, 'p1', 'ready.said', { date: '2026-03-02' }).no); assert.equal(go(s, 'big', 'ready.said', { date: '2026-03-02' }).no, null); assert.ok(go(s, 'big', 'ready.said', { date: '2026-03-02' }).no);
+});
+
+test('a parent moves the little one along, and the same game grows with him', async () => {
+  const { roundsFor, GAMES } = await import('../public/games.js');
+  const s = emptyState(); assert.equal(s.grow, 1); assert.ok(go(s, 'little', 'grow.set', { step: 2 }).no); assert.equal(go(s, 'p2', 'grow.set', { step: 3 }).no, null); assert.equal(s.grow, 3);
+  for (const step of [1, 2, 3]) for (let d = 0; d < 9; d++) { const r = roundsFor('find', step, d); assert.equal(new Set(r).size, GAMES.find.rounds); assert.ok(r.every((x) => GAMES.find.steps[step - 1].includes(x))); }
+});
+
+test('moments: only a parent calls one, leaving reaches both children, the rest only the little one, and they pass', async () => {
+  const { momentNow } = await import('../public/core.js'); const s = emptyState(), see = (e) => ['p1', 'p2', 'big', 'little'].filter((m) => canSee(e, s, m));
+  assert.ok(go(s, 'big', 'moment.set', { kind: 'go' }).no);
+  assert.deepEqual(see(go(s, 'p1', 'moment.set', { kind: 'go' }).e), ['p1', 'p2', 'big', 'little']); assert.ok(momentNow(s, T0 + 60e3)); assert.equal(momentNow(s, T0 + 13 * 60e3), null);
+  assert.deepEqual(see(go(s, 'p1', 'moment.set', { kind: 'pit' }).e), ['p1', 'p2', 'little']); go(s, 'p2', 'moment.set', { kind: 'none' }); assert.equal(s.moment, null);
 });

@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kite",
+  "main": ".bundle/index.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-01",
+  // Made by scripts/bundle.mjs: the app's own files travel inside the Worker.
+  "durable_objects": { "bindings": [{ "name": "FAMILY", "class_name": "Family" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Family"] }],
+  // No request logs: this app carries a family's private words.
+  "observability": { "enabled": false }
+  // One secret is needed before first use:  npx wrangler secret put SETUP_CODE
+}

@@ -7,8 +7,18 @@ It keeps track of the parents' promises rather than the children's behaviour. Th
 | Parents | Older child | Little one |
 | --- | --- | --- |
 | ![Today](docs/img/parent-today.jpg) | ![My sky](docs/img/big-sky.jpg) | ![Home](docs/img/little-home.jpg) |
+| ![The weekly talk](docs/img/parent-together.jpg) | ![Home from school](docs/img/big-home.jpg) | ![Leaving soon](docs/img/little-go.jpg) |
 
 The family in the pictures is invented (`public/demo-data.js`).
+
+What it does besides the tail of bows:
+
+- **Right now.** One tap from a parent starts "leaving in five", a pit stop or bedtime on the children's devices, so a voice does not have to say it five times. It can also be shown on the parent's own phone.
+- **Home from school.** A parent says what there is to look forward to. The older child has her own few steps and says when she is ready.
+- **My day.** Tomorrow's outfit, drawn and seen only by her, and one short study session. Neither unlocks the other.
+- **Interests are data.** Ideas follow what each child is into, and leave when it fades.
+- **Grows with the little one.** A parent moves him along; the same games ask for more. Games live in `public/games.js`, one entry each.
+- **The reward for doing something is a person.** A high five that a grown-up starts, then a short celebration. Nothing is collected or lost.
 
 ## Try it
 
@@ -27,7 +37,7 @@ npm run test:e2e        # the server: pairing, privacy, photos, retries
 npm run test:browser    # three paired browsers, one of them offline (needs Playwright)
 ```
 
-Not yet tested: a real iPhone or iPad, a real deployment, and adding a photo through the screen.
+Not yet tested: a real iPhone or iPad, speech and sound on iOS, and adding a photo through the screen.
 
 ## Put it on Cloudflare
 
@@ -38,6 +48,8 @@ npx wrangler login
 npm run deploy
 npx wrangler secret put SETUP_CODE    # 12 or more characters; the app refuses setup without it
 ```
+
+If the static-file upload is refused, as it can be behind a proxy, `npm run deploy:bundle` packs the same files into the Worker. Each file then counts as a request, which is still far below the free allowance for one family.
 
 1. Open `https://<your-address>/#setup` on a parent's phone in Safari and type the setup code. This works once.
 2. Share, Add to Home Screen, and open it from there. If it asks again, make a pairing code on the paired device. Safari and the Home Screen app may keep separate sign-ins.
@@ -71,7 +83,8 @@ Live updates between open devices, a timer for deletions, one database per famil
 - Removed words can still be recovered through Cloudflare's point-in-time recovery for up to 30 days.
 - The notebook exists on one device only and has no backup.
 - State is replayed from the full history each time the object wakes. At about 20 entries a day this is fine for years; add a stored snapshot before rows read approach 5 million a day.
-- Money is counted in plain numbers with no currency.
+- Money is counted, never held. The currency is only a label.
+- A moment such as bedtime appears on a child's device only while Kite is open there. There are no push notifications yet.
 
 ## Before you put anything personal here
 
