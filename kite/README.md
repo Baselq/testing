@@ -49,6 +49,7 @@ Runs on the Workers Free plan. No paid product is used.
 npx wrangler login
 npm run deploy
 npx wrangler secret put SETUP_CODE    # 12 or more characters; the app refuses setup without it
+npx wrangler secret put HOME_SETUP    # optional: "big=Maya;little=Leo;currency=EUR", so nobody has to type it
 ```
 
 If the static-file upload is refused, as it can be behind a proxy, `npm run deploy:bundle` packs the same files into the Worker. Each file then counts as a request, which is still far below the free allowance for one family.

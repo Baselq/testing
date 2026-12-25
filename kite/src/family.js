@@ -28,6 +28,7 @@ export class Family extends DurableObject {
         CREATE TABLE IF NOT EXISTS buttons (member TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL);
         CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, by TEXT NOT NULL, at INTEGER NOT NULL, bytes BLOB NOT NULL);
       `);
+      await this.prefill();
     });
   }
 
@@ -36,6 +37,19 @@ export class Family extends DurableObject {
     return this.sql.exec('SELECT seq, id, at, by, type, data FROM events WHERE seq > ? ORDER BY seq', since).toArray().map((r) => ({ ...r, data: JSON.parse(r.data) }));
   }
   get state() { return (this.cached ??= this.rows().reduce(apply, emptyState())); }
+
+  /**
+   * What the family already told whoever installed Kite, so nobody types it again. Optional secret HOME_SETUP, such as
+   * "big=Maya;little=Leo;currency=EUR". It only fills what is still empty, and a change made in the app always wins.
+   */
+  async prefill() {
+    if (!this.env.HOME_SETUP || !this.sql.exec("SELECT count(*) AS n FROM devices WHERE member = 'p1'").one().n) return;
+    const s = this.state, given = Object.fromEntries(this.env.HOME_SETUP.split(';').map((x) => x.split('=').map((y) => y.trim()))), events = [];
+    const add = (type, data) => events.push({ id: crypto.randomUUID(), at: Date.now(), type, data });
+    for (const m of Object.keys(MEMBERS)) if (given[m] && s.names[m] === MEMBERS[m].name) add('member.named', { member: m, name: given[m] });
+    if (given.currency && !s.home?.currency) add('home.set', { currency: given.currency, day: s.home?.day ?? 0 });
+    if (events.length) await this.write('p1', events);
+  }
 
   // ---- devices ----
   tooManyTries() {
@@ -53,7 +67,9 @@ export class Family extends DurableObject {
     const ok = await same(code, expected);
     if (this.sql.exec('SELECT count(*) AS n FROM devices').one().n) return { error: 'This home is already set up. Ask for a pairing code.', status: 409 };
     if (!ok) { this.sql.exec('INSERT INTO tries VALUES (?)', Date.now()); return { error: 'That code is not right.', status: 403 }; }
-    return this.enrol('p1', 'First device');
+    const first = await this.enrol('p1', 'First device');
+    await this.prefill();
+    return first;
   }
   async newCode(member) {
     if (!Object.hasOwn(MEMBERS, member)) return { error: 'Choose who the device is for.' };

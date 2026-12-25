@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 const PORT = 8799, ORIGIN = `http://localhost:${PORT}`, STATE = '.wrangler/e2e';
 rmSync(STATE, { recursive: true, force: true });
-const srv = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--persist-to', STATE, '--var', 'SETUP_CODE:local-test-code-1'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+const srv = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--persist-to', STATE, '--var', 'SETUP_CODE:local-test-code-1', '--var', 'HOME_SETUP:big=Maya;little=Leo;currency=EUR'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
 const stop = () => { try { process.kill(-srv.pid); } catch {} };
 process.on('exit', stop);
@@ -73,6 +73,10 @@ try {
     const a = await big.send('money.asked', { jar: 'spend', amount: 800, what: 'Pens' });
     const rs = await Promise.all([mum, dad].map((d) => d.send('money.decided', { request: a.id, yes: true })));
     assert.equal(rs.filter((r) => r.ok).length, 1);
+  });
+  await step('what the installer already knew is filled in once, and the app can change it', async () => {
+    const names = async () => (await mum.see()).filter((e) => e.type === 'member.named' && e.data.member === 'big').map((e) => e.data.name);
+    assert.equal((await names())[0], 'Maya'); assert.equal((await names()).filter((x) => x === 'Maya').length, 1); assert.ok((await mum.see()).some((e) => e.type === 'home.set' && e.data.currency === 'EUR'));
   });
   await step('photos need a paired device', async () => {
     const jpg = new Uint8Array(400); jpg.set([0xff, 0xd8, 0xff, 0xe0]);
