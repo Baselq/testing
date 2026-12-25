@@ -1,5 +1,5 @@
 // Keeps the app itself on the device, so it opens with no connection. It never stores anything from /api.
-const V = 'kite-3', FILES = ['/', '/app.css', '/app.js', '/art.js', '/boot.js', '/core.js', '/games.js', '/sound.js', '/sparks.js', '/store.js', '/icon-180.png', '/manifest.webmanifest'];
+const V = 'kite-5', FILES = ['/', '/app.css', '/app.js', '/art.js', '/boot.js', '/core.js', '/games.js', '/sound.js', '/sparks.js', '/store.js', '/icon-180.png', '/manifest.webmanifest'];
 addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => clients.claim())));
 addEventListener('fetch', (e) => {

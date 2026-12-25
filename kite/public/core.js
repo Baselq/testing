@@ -51,6 +51,12 @@ export const RULES = {
     ok: (d) => !['go', 'pit', 'bed', 'none'].includes(d.kind) && 'Unknown moment.',
     sees: (e, s, m) => m !== 'big' || e.data.kind === 'go' || e.data.kind === 'none',
   },
+  // Set once, then it runs by itself: bedtime every night, or what there is to look forward to after school.
+  'auto.set': {
+    by: ['parent'],
+    ok: (d) => (!['bed', 'next'].includes(d.kind) && 'Unknown timing.') || (!/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(d.time) && 'What time?') || ((!Array.isArray(d.days) || new Set(d.days).size !== d.days.length || !d.days.every((x) => Number.isInteger(x) && x >= 0 && x <= 6)) && 'Pick the days.') || (d.kind === 'next' && d.time && !text(d.what, 60) && 'What is there to look forward to?'),
+    sees: (e, s, m) => m !== (e.data.kind === 'bed' ? 'big' : 'little'),
+  },
   // Interests are data, because they change. The older child owns hers; a parent keeps the little one's.
   'loves.set': {
     by: ['big', 'parent'],
@@ -253,7 +259,7 @@ export function emptyState() {
     bows: [], asks: [], invites: [], promises: [], headsups: [], feelings: [], picks: [],
     money: { unsorted: 0, spend: 0, save: 0, give: 0, requests: [], goal: null, log: [] },
     fund: { name: '', amount: 0, saved: 0 },
-    home: null, moment: null, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
+    home: null, moment: null, hushed: 0, auto: {}, grow: 1, looks: {}, loves: { big: [], little: [] }, tugs: {}, wishes: [], outfits: {}, next: null, ready: '', steps: ['Bag down', 'Change', 'Wash face and hands', 'Hair'], tests: [], studied: [],
     index: {}, // id -> { id, type, by, data }
   };
 }
@@ -267,7 +273,8 @@ export function apply(s, e) {
     case 'home.set': s.home = { currency: d.currency, day: d.day }; break;
     case 'loves.set': s.loves[d.member] = d.loves.map((x) => x.trim()); break;
     case 'look.set': s.looks[d.member] = d.look; break;
-    case 'moment.set': s.moment = d.kind === 'none' ? null : { id: e.id, kind: d.kind, at: e.at, by: e.by }; break;
+    case 'auto.set': if (d.time && d.days.length) s.auto[d.kind] = { time: d.time, days: d.days, what: d.what || '', by: e.by }; else delete s.auto[d.kind]; break;
+    case 'moment.set': if (d.kind === 'none') s.hushed = e.at; s.moment = d.kind === 'none' ? null : { id: e.id, kind: d.kind, at: e.at, by: e.by }; break;
     case 'grow.set': s.grow = d.step; break;
     case 'tug.sent': s.tugs[e.by] = Math.max(e.at, s.tugs[e.by] || 0); break;
     case 'outfit.set': s.outfits[d.date] = { wear: d.wear, note: d.note || '' }; break;
@@ -343,7 +350,18 @@ export const daysUntil = (date, now) => Math.round((Date.parse(date) - Date.pars
 /** Five minutes to leave, then a short while to get out of the door. The others stay up as long as they plausibly last. */
 export const LEAVE = 5 * 60e3;
 const LASTS = { go: 12 * 60e3, pit: 15 * 60e3, bed: 60 * 60e3 };
-export const momentNow = (s, now) => (s.moment && now - s.moment.at < LASTS[s.moment.kind] ? s.moment : null);
+const atTime = (now, time) => { const t = new Date(now), [h, m] = time.split(':'); t.setHours(+h, +m, 0, 0); return t.getTime(); };
+const autoToday = (s, kind, now) => { const a = s.auto[kind]; return a && a.days.includes(new Date(now).getDay()) ? a : null; };
+export function momentNow(s, now) {
+  if (s.moment && now - s.moment.at < LASTS[s.moment.kind]) return s.moment;
+  const a = autoToday(s, 'bed', now), at = a && atTime(now, a.time);
+  return a && now >= at && now - at < LASTS.bed && s.hushed < at ? { id: 'auto-bed-' + dayKey(now), kind: 'bed', at, by: a.by } : null;
+}
+/** What a parent said for today, or the usual thing for this day of the week. */
+export function nextToday(s, now) {
+  const date = dayKey(now), a = autoToday(s, 'next', now);
+  return s.next?.date === date ? s.next : a ? { date, time: a.time, what: a.what, by: a.by } : null;
+}
 
 export function nextStudy(state, now) {
   const today = dayKey(now), done = (t) => state.studied.some((x) => dayKey(x.at) === today && x.subject.toLowerCase() === t.subject.toLowerCase());

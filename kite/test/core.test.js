@@ -165,3 +165,13 @@ test('moments: only a parent calls one, leaving reaches both children, the rest 
   assert.deepEqual(see(go(s, 'p1', 'moment.set', { kind: 'go' }).e), ['p1', 'p2', 'big', 'little']); assert.ok(momentNow(s, T0 + 60e3)); assert.equal(momentNow(s, T0 + 13 * 60e3), null);
   assert.deepEqual(see(go(s, 'p1', 'moment.set', { kind: 'pit' }).e), ['p1', 'p2', 'little']); go(s, 'p2', 'moment.set', { kind: 'none' }); assert.equal(s.moment, null);
 });
+
+test('set once: bedtime comes every night by itself, can be stopped, and a one-off plan beats the usual one', async () => {
+  const { momentNow, nextToday } = await import('../public/core.js'); const s = emptyState(), at = (t) => Date.parse('2026-03-02T' + t); // a Monday
+  assert.ok(go(s, 'big', 'auto.set', { kind: 'bed', time: '20:00', days: [1] }).no); assert.ok(go(s, 'p1', 'auto.set', { kind: 'next', time: '14:00', days: [1] }).no);
+  go(s, 'p1', 'auto.set', { kind: 'bed', time: '20:00', days: [0, 1, 2, 3, 4, 5, 6] }); assert.equal(momentNow(s, at('19:59')), null); assert.equal(momentNow(s, at('20:05')).kind, 'bed'); assert.equal(momentNow(s, at('21:05')), null);
+  go(s, 'p2', 'moment.set', { kind: 'none' }, at('20:06')); assert.equal(momentNow(s, at('20:07')), null); assert.equal(momentNow(s, at('20:05') + DAY).kind, 'bed');
+  go(s, 'p1', 'auto.set', { kind: 'next', time: '14:00', what: 'Lunch', days: [1] }); assert.equal(nextToday(s, at('12:00')).what, 'Lunch'); assert.equal(nextToday(s, at('12:00') + DAY), null);
+  go(s, 'p2', 'next.set', { date: '2026-03-02', time: '15:00', what: 'Mall' }); assert.equal(nextToday(s, at('12:00')).what, 'Mall');
+  go(s, 'p1', 'auto.set', { kind: 'bed', time: '', days: [] }); assert.equal(s.auto.bed, undefined);
+});

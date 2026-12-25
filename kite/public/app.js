@@ -1,4 +1,4 @@
-import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, LEAVE } from './core.js';
+import { MEMBERS, PARENTS, KIDS, JARS, FACES, DAY, LOOKS, WISH_REST, lastAlone, freshHeadsups, pickSpark, interests, nextStudy, dayKey, momentNow, nextToday, LEAVE } from './core.js';
 import { SPARKS } from './sparks.js';
 import { sky, PIC, WORLD, EVERYONE, toyPic, face, icon, TINT, preview, garment, CLOTHES, COLOURS } from './art.js';
 import { play } from './sound.js';
@@ -49,6 +49,9 @@ export class Door {
     root.addEventListener('submit', (e) => { e.preventDefault(); this.run(e.target.dataset.do, e.target); });
     root.addEventListener('focusout', () => setTimeout(() => this.stale && !this.typing() && this.draw(), 80));
     this.off = store.subscribe(() => (this.typing() ? (this.stale = true) : this.draw()));
+    // Bedtime and “leaving at” arrive by the clock, so look at it now and then.
+    this.beat = setInterval(() => { if (!this.typing() && !document.hidden) this.draw(); }, 20e3);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !this.typing()) this.draw(); });
     this.become(me);
   }
   become(me) { this.me = me; this.role = MEMBERS[me].role; this.tab = 'today'; this.sheet = null; this.handed = false; this.little = 'home'; this.html = null; this.seen = null; this.f = { child: 'both', mins: 15, energy: 1, turn: 0, reply: 'talk', to: 'p1', jar: 'spend', occ: 'top', col: 'pink', mins2: 15 }; this.draw(); }
@@ -98,7 +101,7 @@ export class Door {
     const n = this.f.bed || 0, step = NIGHT[n];
     return `<div class="lnight" style="--n:${n}">${step ? `<h1>${step[1]}</h1><button type="button" class="lpic" data-do="bed-next" aria-label="${step[1]}, done">${PIC[step[0]]}</button><p class="pips" aria-hidden="true">${NIGHT.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</p>` : `<svg viewBox="0 0 200 130" class="moon" aria-hidden="true"><path d="M112 18a48 48 0 1 0 38 78a42 42 0 0 1-38-78Z" fill="#ffe7a3"/></svg><h1>Goodnight, ${esc(s.names.little)}</h1><button type="button" class="hold" aria-label="Grown-ups: hold to finish"><i></i><span>Grown-ups: hold to finish</span></button>`}</div>`;
   }
-  today() { const n = this.s.next; return n && n.date === dayKey(Date.now()) ? n : null; }
+  today() { return nextToday(this.s, Date.now()); }
   /** The little one's app, on his own iPad or on a parent's phone that has been handed over. */
   get kid() { return this.role === 'little' || (this.role === 'parent' && !!this.handed); }
   look() { if (this.kid) return this.s.looks.little || 'sky'; return this.role === 'parent' ? 'sky' : this.s.looks[this.me] || 'sky'; }
@@ -163,16 +166,24 @@ export class Door {
     if (n) out.push(`${esc(n.what)} at ${n.time}. ${s.ready === n.date ? `${who('big')} is ready` : `${who('big')} knows`}`);
     if (tugs.length) out.push(`${tugs.join(' and ')} tugged the string. Tap the kite to say hello back`);
     if (!n && s.ready === dayKey(Date.now())) out.push(`${who('big')} said “I’m ready”`);
+    const pr = s.promises.find((p) => p.by === this.me && !p.kept); if (pr) out.push(`You promised ${who(pr.to)}: “${esc(pr.text)}”`);
     const st = s.studied.filter(recent).at(-1); if (st) out.push(`${who('big')} did ${st.mins} minutes of ${esc(st.subject)}`);
     const did = s.bows.filter((b) => b.by === 'little' && recent(b)); if (did.length) out.push(`${who('little')} did ${did.slice(-2).map((b) => `“${esc(b.text)}”`).join(' and ')}`);
     const o = this.other(), t = s.bows.filter((b) => recent(b) && b.who.includes(o) && b.who.some((m) => KIDS.includes(m)) && !b.who.includes(this.me)).at(-1); if (t) out.push(`${who(o)} and ${t.who.filter((m) => KIDS.includes(m)).map(who).join(' and ')}: ${esc(t.text)}`);
     return out.length ? `<section class="caught"><h2>Good to know</h2><ul>${out.map((x) => `<li>${x}</li>`).join('')}</ul></section>` : '';
   }
+  sheet_auto() {
+    const s = this.s, f = this.f, b = s.auto.bed, n = s.auto.next, school = s.home?.day === 5 ? [0, 1, 2, 3, 4] : [1, 2, 3, 4, 5]; f.adays ??= n?.days ?? school;
+    return `<h2 tabindex="-1">Set once</h2><p>Kite does these by itself, so nobody has to remember. Leave a time empty to switch it off.</p><form data-do="auto">
+      <h3>Bedtime for ${esc(s.names.little)}</h3><label>Every night at<input id="${this.me}-ab" type="time" name="abed" value="${esc(f.abed ?? b?.time)}"></label><p class="quiet">The lights go down at that time on any screen where Kite is open for ${esc(s.names.little)}. To make it earlier, move it by about 15 minutes every few nights and keep the morning fixed.</p>
+      <h3>After school for ${esc(s.names.big)}</h3><label>What comes next<input id="${this.me}-aw" name="awhat" maxlength="60" placeholder="Lunch together" value="${esc(f.awhat ?? n?.what)}"></label><label>At<input id="${this.me}-an" type="time" name="anext" value="${esc(f.anext ?? n?.time)}"></label>
+      <div class="chips" role="group" aria-label="Which days">${DAYS.map((d, i) => `<button type="button" aria-pressed="${f.adays.includes(i)}" data-do="aday:${i}">${d.slice(0, 3)}</button>`).join('')}</div><button class="main">Save</button></form>`;
+  }
   /** Ideas are written about “the older one”; on this phone they have names. */
   told(t) { const n = this.s.names; return t.replace(/\bthe (older|big) (one|child)\b/gi, () => n.big).replace(/\bthe younger one\b/gi, () => n.little); }
   moment() {
-    const m = momentNow(this.s, Date.now()), little = esc(this.s.names.little);
-    if (!m) return `<p class="quiet">One tap, and the kite tells them for you. ${btn('hand', `Hand this phone to ${little}`, 'link')}</p>`;
+    const s = this.s, m = momentNow(s, Date.now()), little = esc(s.names.little);
+    if (!m) return `<p class="quiet">One tap, and the kite tells them for you. ${btn('sheet:auto', s.auto.bed || s.auto.next ? 'Change the timings' : 'Set once, runs by itself', 'link')} ${btn('hand', `Hand this phone to ${little}`, 'link')}</p>`;
     return `<p class="quiet">${{ go: `Leaving at ${clock(m.at + LEAVE)}. Both children can see it.`, pit: `${little} is being called in.`, bed: `The lights are going down for ${little}.` }[m.kind]} ${btn('hand:' + m.kind, 'Show it on this phone', 'link')} ${btn('moment:none', 'Stop', 'link')}</p>`;
   }
   other() { return PARENTS.find((p) => p !== this.me); }
@@ -319,6 +330,7 @@ export class Door {
     if (this.little === 'home') return `<div class="lsky">${this.root.clientWidth < this.root.clientHeight * 0.8 ? this.sky({ w: 420, h: 720, show: 10, floor: 0.68 }) : this.sky({ w: 800, h: 620, show: 12, floor: 0.6 })}</div>${btn('l:world', `<span class="hide">Choose a world</span>${this.worldIcon()}`, 'lnext lworld')}<div class="ldoor">${btn('l:play', `${PIC[this.choices()[0]]}<span>Play</span>`)}${btn('l:feel', `${face('happy')}<span>Feel</span>`)}${btn('l:tail', `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 88 42 50 96 12 42Z" fill="var(--kite)"/><path d="M50 4 88 42H50Z" fill="var(--kite2)"/><path d="M50 96 12 42h38Z" fill="var(--kite3)"/></svg><span>Remember</span>`)}</div>`;
     if (this.little === 'play') { return `<div class="ltwo">${this.choices().map((id) => btn('pick:' + id, `${PIC[id]}<span>${esc(spark(id).title)}</span>`)).join('')}${btn('find', `${PIC.find}<span>Find it!</span>`)}</div>${BACK}`; }
     if (this.little === 'find') { const [what, colour, mark] = this.quest(); return `<div class="lfind"><h1>Find ${what}</h1><button type="button" class="blob" style="--c:${colour}" data-do="say-quest" aria-label="Say it again">${mark || ''}</button>${btn('got', 'I found it!', 'lgot')}<p class="pips" aria-hidden="true">${[0, 1, 2].map((i) => `<i${i < this.f.round ? ' class="on"' : ''}></i>`).join('')}</p></div>${BACK}`; }
+    if (this.little === 'cheer') return `<div class="ltwo">${['hug', 'dance', 'ramp'].map((id) => btn('pick:' + id, `${PIC[id]}<span>${esc(spark(id).title)}</span>`)).join('')}</div>`;
     if (this.little === 'feel') return `<div class="lfaces">${FACES.map((f) => btn('lfeel:' + f, `${face(f)}<span>${f}</span>`)).join('')}</div>${BACK}`;
     if (this.little === 'tail') { const mine = s.bows.filter((b) => b.who.includes('little')), b = mine.at(-1 - ((this.f.mem || 0) % Math.max(1, mine.length))); return `<div class="lmem">${b ? `${b.photo && this.store.photoUrl(b.photo) ? `<img alt="" src="${esc(this.store.photoUrl(b.photo))}">` : PIC[b.spark] || sky([b], { w: 500, h: 380 })}<p>${esc(b.text)}</p>` : ''}</div>${BACK}${mine.length > 1 ? btn('mem', arrow('M9 5l7 7-7 7', 'Another one'), 'lnext') : ''}`; }
     if (this.little === 'five') return `<button type="button" class="lfive" data-do="five"><svg viewBox="0 0 200 220" aria-hidden="true"><g fill="#ffc52e" stroke="#17324d" stroke-width="5" stroke-linejoin="round"><path d="M62 118V44a13 13 0 0 1 26 0V24a13 13 0 0 1 26 0v18a13 13 0 0 1 26 0v22a12 12 0 0 1 24 0v78c0 42-24 66-60 66-30 0-46-14-60-42L22 124c-8-16 12-28 24-14Z"/><path d="M88 44v56M114 42v56M140 64v38" fill="none" stroke-linecap="round"/></g></svg><span>You did it! High five!</span></button>`;
@@ -457,6 +469,13 @@ export class Door {
       hand: () => { this.handed = true; if (arg) this.begin(arg); else this.little = 'home'; this.draw(); }, 'hand-back': () => { this.handed = false; f.picked = null; this.draw(); },
       'scene-pick': () => { const [id, how] = arg.split(':'); f.picked = id; this.little = 'sleep'; play(how || 'tie'); if (!this.handed) this.send('pick.made', { spark: id }); this.draw(); this.speak(id === 'pit' ? `Go, go, go! Find ${this.s.names.p1} or ${this.s.names.p2}!` : 'Shoes on!'); },
       'bed-next': () => { f.bed = (f.bed || 0) + 1; this.draw(); this.speak(NIGHT[f.bed] ? `Well done. Now, ${NIGHT[f.bed][1]}.` : `Goodnight, ${this.s.names.little}.`); },
+      aday: () => { const i = +arg; f.adays = f.adays.includes(i) ? f.adays.filter((x) => x !== i) : [...f.adays, i].sort(); this.draw(); },
+      auto: () => {
+        const b = this.s.auto.bed, n = this.s.auto.next, bt = f.abed ?? b?.time ?? '', nt = f.anext ?? n?.time ?? '', w = (f.awhat ?? n?.what ?? '').trim();
+        if (bt !== (b?.time ?? '') && !this.send('auto.set', { kind: 'bed', time: bt, days: [0, 1, 2, 3, 4, 5, 6] })) return;
+        if ((nt || n) && (nt !== n?.time || w !== n?.what || String(f.adays) !== String(n?.days)) && !this.send('auto.set', { kind: 'next', time: nt, days: f.adays, ...(w ? { what: w } : {}) })) return;
+        clear('abed', 'anext', 'awhat', 'adays'); this.close(); this.say('Done. It runs by itself now.');
+      },
       grow: () => { if (+arg !== this.s.grow && this.send('grow.set', { step: +arg })) this.say('Changed.'); },
       five: () => {
         const id = f.picked; f.picked = null; if (!id) return;
@@ -465,7 +484,12 @@ export class Door {
         setTimeout(() => { if (this.little === 'party') { this.little = 'home'; this.draw(); } }, 6000);
       },
       pick: () => { f.picked = arg; this.little = 'sleep'; play('tie'); if (!this.handed) this.send('pick.made', { spark: arg }); this.draw(); this.speak(`${spark(arg).title}! Go and find ${this.s.names.p1} or ${this.s.names.p2}.`); },
-      lfeel: () => { f.picked = null; this.little = 'sleep'; if (!this.handed) this.send('feeling.shared', { face: arg }); this.draw(); this.speak(`You feel ${arg}. Go and find ${this.s.names.p1} or ${this.s.names.p2} for a hug.`); },
+      lfeel: () => {
+        f.picked = null; if (!this.handed) this.send('feeling.shared', { face: arg });
+        // Not a treat and not a talk: something to do with someone.
+        const low = !['happy', 'calm', 'silly', 'excited', 'proud'].includes(arg); this.little = low ? 'cheer' : 'sleep'; this.draw();
+        this.speak(low ? `You feel ${arg}. What would help?` : `You feel ${arg}! Go and tell ${this.s.names.p1} or ${this.s.names.p2}.`);
+      },
     }[act];
     go?.();
   }

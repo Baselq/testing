@@ -14,6 +14,7 @@ The family in the pictures is invented (`public/demo-data.js`).
 What it does besides the tail of bows:
 
 - **Right now.** One tap from a parent starts "leaving in five", a pit stop or bedtime on the children's devices, so a voice does not have to say it five times. It can also be shown on the parent's own phone.
+- **Set once.** Bedtime and the usual after-school plan run by the clock. Open promises come back one at a time, so nobody has to remember them.
 - **Home from school.** A parent says what there is to look forward to. The older child has her own few steps and says when she is ready.
 - **My day.** Tomorrow's outfit, drawn and seen only by her, and one short study session. Neither unlocks the other.
 - **Interests are data.** Ideas follow what each child is into, and leave when it fades.
