@@ -14,10 +14,16 @@ const device = async (w, h) => { const c = await b.newContext({ viewport: { widt
 try {
   const mum = await device(390, 844), big = await device(820, 1180), little = await device(1180, 820);
   await mum.goto(URL_ + '#setup'); await mum.fill('#pair-code', 'local-test-code-1'); await mum.click('.pairing .main');
-  await mum.waitForSelector('text=Welcome to Kite'); await mum.fill('#p1-n-big', 'Maya'); await mum.click('.sheet .main'); await mum.waitForSelector('.hero'); await mum.waitForSelector('.sheet', { state: 'detached' });
+  await mum.waitForSelector('text=Welcome to Kite'); 
+  await mum.click('.sheet .main'); assert.equal(await mum.locator('.sheet').count(), 1); // names are asked for, not skipped
+  // Tap each box, as a finger does. fill() alone never clicks, and once hid that a tap saved and closed the form.
+  for (const [m, n] of [['p1', 'Mum'], ['p2', 'Dad'], ['big', 'Maya'], ['little', 'Leo']]) { await mum.click('#p1-n-' + m); await mum.keyboard.type(n); } await mum.click('#p1-cur'); await mum.keyboard.type('sar'); await mum.click('.sheet [data-do="day:5"], .sheet .chips button:nth-child(6)');
+  assert.equal(await mum.inputValue('#p1-n-p1'), 'Mum'); await mum.click('.sheet .main'); await mum.waitForSelector('.hero'); await mum.waitForSelector('.sheet', { state: 'detached' });
+  await mum.waitForSelector('.begin >> text=Connect the children');
+  await mum.click('[data-do=settings]'); await mum.click('#p1-cur'); await mum.waitForTimeout(300); assert.equal(await mum.inputValue('#p1-cur'), 'SAR'); await mum.click('.x'); console.log('ok   tapping a box to type leaves the form open');
   const pair = async (p, member) => {
     await mum.click('[data-do=settings]'); await mum.click(`[data-do="code:${member}"]`);
-    const code = await mum.textContent('.code'); await mum.click('.x');
+    const code = await mum.textContent('.code'); const box = await mum.locator('.code').boundingBox(); assert.ok(box.y > 0 && box.y < 844, 'the code is off the screen'); await mum.click('.x');
     await p.goto(URL_); await p.fill('#pair-code', code); await p.click('.pairing .main'); await p.waitForSelector(`.for-${member}`);
   };
   await pair(big, 'big'); await pair(little, 'little'); console.log('ok   three devices paired by code');
@@ -51,11 +57,15 @@ try {
   await mum.click('[data-do="moment:pit"]'); await little.waitForSelector('.lhow'); await mum.click('[data-do="moment:bed"]'); await little.waitForSelector('.lnight'); await mum.click('[data-do="moment:none"]'); await little.waitForSelector('.ldoor'); console.log('ok   one tap from a parent starts leaving, a pit stop or bedtime on the children’s devices');
   await mum.click('.picked button');
   await mum.click('[data-do="tab:money"]'); await mum.fill('#p1-money', '25'); await mum.click('.inline .main');
-  await big.click('[data-do="tab:jars"]'); await big.fill('#big-j-spend', '10'); await big.fill('#big-j-save', '15'); assert.match(await big.textContent('.left'), /^0 left/); await big.click('.split .main');
-  await mum.waitForFunction(() => document.querySelector('.jar.save b').textContent === '15'); console.log('ok   pocket money goes in, and she fills the jars');
+  await big.click('[data-do="tab:jars"]'); await big.fill('#big-j-spend', '10'); await big.fill('#big-j-save', '15'); assert.match(await big.textContent('.left'), /^0\D*left/); await big.click('.split .main');
+  await mum.waitForFunction(() => document.querySelector('.jar.save b').textContent.startsWith('15')); console.log('ok   pocket money goes in, and she fills the jars');
   await big.click('[data-do="tab:notes"]'); await big.fill('#big-note', 'private-words'); await big.reload(); await big.waitForSelector('.for-big'); await big.click('[data-do="tab:notes"]');
   assert.equal(await big.inputValue('#big-note'), 'private-words');
   assert.ok(!(await mum.evaluate(() => fetch('/api/export').then((r) => r.text()))).includes('private-words')); console.log('ok   the notebook stays on the device');
+  // Every form, on every tab and sheet, survives a tap on each of its boxes.
+  const sweep = async (p, sheets) => { let n = 0; const boxes = async () => { for (const id of await p.evaluate(() => [...(document.querySelector('.sheet') || document).querySelectorAll('form input[id], form textarea[id]')].map((y) => y.id))) { const sel = `[id="${id}"]`; await p.click(sel); await p.waitForTimeout(30); assert.ok(await p.evaluate((i) => document.activeElement?.id === i, id), 'lost ' + id); n++; } };
+    for (const t of await p.$$eval('nav [data-do]', (x) => x.map((y) => y.dataset.do))) { await p.click(`nav [data-do="${t}"]`); await boxes(); for (const a of sheets) { const o = p.locator(`main [data-do="${a}"]`).first(); if (await o.count() && await o.isVisible()) { await o.click(); await boxes(); await p.click('.x'); } } } return n; };
+  const taps = (await sweep(mum, ['settings', 'sheet:bow', 'sheet:next', 'sheet:headsup', 'sheet:promise', 'sheet:auto', 'sheet:fund', 'sheet:fundgoal'])) + (await sweep(big, ['sheet:bow', 'sheet:steps', 'sheet:test', 'sheet:goal'])); assert.ok(taps > 20, 'only ' + taps); console.log(`ok   ${taps} boxes tapped, every form stayed open`);
   assert.deepEqual(errors, []);
 } catch (e) { console.error('FAILED', e.message, errors); process.exitCode = 1; } finally { await b.close(); stop(); }
 process.exit();

@@ -2,8 +2,8 @@
 // Everything that happens is an event. State is what you get by replaying the events in order.
 
 export const MEMBERS = {
-  p1: { role: 'parent', name: 'Mum' },
-  p2: { role: 'parent', name: 'Dad' },
+  p1: { role: 'parent', name: 'Parent' },
+  p2: { role: 'parent', name: 'Other parent' },
   big: { role: 'big', name: 'Big one' },
   little: { role: 'little', name: 'Little one' },
 };

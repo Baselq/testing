@@ -39,7 +39,7 @@ export class Door {
   constructor(root, store, me) {
     this.root = root; this.store = store;
     this.f = {}; // everything typed or chosen, kept here so a redraw never loses it
-    root.addEventListener('click', (e) => { const t = e.target.closest('[data-do]'); if (t && root.contains(t)) this.run(t.dataset.do, t); });
+    root.addEventListener('click', (e) => { const t = e.target.closest('[data-do]'); if (t && t.tagName !== 'FORM' && root.contains(t)) this.run(t.dataset.do, t); });
     root.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.sheet) return this.close();
       if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('g[data-do]')) { e.preventDefault(); this.run(e.target.dataset.do, e.target); }
@@ -75,7 +75,10 @@ export class Door {
     this.root.className = `door for-${this.kid ? 'little' : this.role} on-${this.kid ? this.little : this.tab} look-${this.look()}`;
     // Same picture as before: leave the page alone, so a message or a moving kite is not cut short by a sync.
     if (html === this.html && this.root.firstChild) return this.announce(news);
-    this.html = html; this.root.innerHTML = html;
+    // A sheet that was already open stays where it was scrolled, and does not slide in again.
+    const was = this.root.querySelector('.sheet'), down = was && this.shown === this.sheet?.[0] ? was.scrollTop : null;
+    this.html = html; this.root.innerHTML = html; this.shown = this.sheet?.[0];
+    if (down !== null) { const el = this.root.querySelector('.sheet'); if (el) { el.style.animation = 'none'; el.scrollTop = down; } }
     const m = this.root.querySelector('main'); if (m) m.scrollTop = top;
     this.wireHold(); this.announce(news); this.tick();
     if (this.store.trouble) { const t = this.store.trouble; this.store.trouble = null; this.say(t); }
@@ -143,8 +146,9 @@ export class Door {
       ...req.map((r) => ['decide:' + r.id, this.Name('big'), `asked for ${cash(r.amount)}`, r.what]),
     ];
     const tugs = Object.keys(s.tugs).filter((m) => m !== this.me && daysAgo(s.tugs[m]) === 0).map((m) => esc(s.names[m])), exam = nextStudy(s, Date.now()).soon.find((t) => t.left <= 3);
-    return `<header class="hero">${this.sky()}<h1>${s.bows.length ? `${s.bows.length} ${s.bows.length === 1 ? 'moment' : 'moments'} on the tail` : 'Your first bow is waiting'}</h1>${btn('settings', icon('gear'), 'gear')}</header>
+    return `<header class="hero">${this.sky()}<h1>${s.bows.length ? `${s.bows.length} ${s.bows.length === 1 ? 'moment' : 'moments'} on the tail` : 'Welcome to Kite'}</h1>${btn('settings', icon('gear'), 'gear')}</header>
     ${this.store.waiting ? '<p class="quiet pad">Saved on this phone. It will send when you are back online.</p>' : ''}
+    ${this.start()}
     <section class="nowrow"><h2>Right now</h2><div class="now3">${[['go', 'shoes', 'Leaving in 5'], ['pit', 'pit', 'Pit stop'], ['bed', 'story', 'Bedtime']].map(([k, p, l]) => `<button type="button" data-do="moment:${k}" aria-pressed="${momentNow(s, Date.now())?.kind === k}">${PIC[p]}<span>${l}</span></button>`).join('')}</div>${this.moment()}</section>
     ${need.length ? `<section><h2>Waiting for you</h2><ul class="list">${need.map(([a, who, what, t]) => `<li><button type="button" data-do="${a}"><span><b>${esc(who)}</b> ${esc(what)}</span><q>${esc(t)}</q></button></li>`).join('')}</ul></section>` : ''}
     ${this.caught(tugs)}
@@ -393,10 +397,20 @@ export class Door {
   sheet_sees() { const a = this.s.names; return `<h2 tabindex="-1">What your parents can see</h2><ul class="sees"><li><b>They see</b> bows, your jars, faces you tap, what you are into, your steps and when you say you’re ready, tests you add, study you finish, and questions you send to them.</li><li><b>Only one sees</b> a question you send to just ${esc(a.p1)} or just ${esc(a.p2)}.</li><li><b>They don’t see</b> your outfits, or a wish until you ask for it.</li><li><b>Nobody sees</b> your notebook. It never leaves this device.</li><li><b>You don’t see</b> short notes they send each other, such as “she had a hard day, go gently”. Those are deleted after a day.</li><li><b>Kite does not know</b> where you are, what you watch, or who you message.</li></ul>`; }
   sheet_welcome() {
     const s = this.s;
-    return `<h2 tabindex="-1">Welcome to Kite</h2><p>Four names, and you are ready. Use the names the children really say.</p><form data-do="welcome">${this.nameFields()}${this.homeFields()}<button class="main">Start</button></form>`;
+    return `<h2 tabindex="-1">Welcome to Kite</h2><p>One kite for the family. When something good happens, one of you ties a bow on its tail. First, who is on the string?</p><form data-do="welcome">${this.nameFields()}${this.homeFields()}<button class="main">Start</button></form>`;
   }
-  nameFields() { return Object.keys(MEMBERS).map((m) => `<label>${{ p1: 'First parent', p2: 'Second parent', big: 'Older child', little: 'Younger child' }[m]}<input id="${this.me}-n-${m}" name="n-${m}" maxlength="30" autocomplete="off" value="${esc(this.f['n-' + m] ?? this.s.names[m])}"></label>`).join(''); }
-  homeFields() { const h = this.s.home || { currency: '', day: 0 }; return `<label>Currency, three letters<input id="${this.me}-cur" name="currency" maxlength="3" autocapitalize="characters" autocomplete="off" placeholder="EUR" value="${esc(this.f.currency ?? h.currency)}"></label><b>Our fifteen minutes together</b>${chips('day', DAYS.map((d, i) => [i, d.slice(0, 3)]), this.f.day ?? h.day, 'Which day')}`; }
+  nameFields() { return Object.keys(MEMBERS).map((m) => `<label>${m === this.me ? 'You, on this phone' : { p1: 'The other parent', p2: 'The other parent', big: 'Older child', little: 'Younger child' }[m]}<input id="${this.me}-n-${m}" name="n-${m}" maxlength="30" autocomplete="off" required placeholder="${m === this.me ? 'What the children call you' : MEMBERS[m].role === 'parent' ? 'What the children call them' : 'First name or nickname'}" value="${esc(this.f['n-' + m] ?? (this.named(m) ? this.s.names[m] : ''))}"></label>`).join(''); }
+  named(m) { return this.s.names[m] !== MEMBERS[m].name; }
+  /** Until the family is really set up, Today says what to do next, and what a bow is. */
+  start() {
+    const s = this.s, n = s.names, steps = [
+      [Object.keys(MEMBERS).every((m) => this.named(m)), 'Add your names', 'Four names and your currency.', 'settings', 'Add names'],
+      [s.looks.big && s.looks.little, 'Connect the children’s iPads', `Open Kite on each one and type a code from here. Then ${esc(n.big)} picks a look and ${esc(n.little)} picks a world.`, 'connect', 'Get a code'],
+      [s.bows.length, 'Tie your first bow', 'A bow is one good moment from today, in one line. It goes on the kite’s tail, where all of you can see it.', 'sheet:bow', 'Tie a bow'],
+    ], at = steps.findIndex(([done]) => !done);
+    return at < 0 || !this.store.live ? '' : `<section class="begin"><h2>Start here</h2><ol>${steps.map(([done, t, d, a, l], i) => `<li class="${done ? 'done' : ''}"><b>${t}${done ? ' <i>Done</i>' : ''}</b>${done ? '' : `<p>${d}</p>${btn(a, l, i === at ? 'main' : '')}`}</li>`).join('')}</ol></section>`;
+  }
+  homeFields() { const h = this.s.home || { currency: '', day: 0 }; return `<label>Currency, three letters<input id="${this.me}-cur" name="currency" maxlength="3" autocapitalize="characters" autocomplete="off" placeholder="SAR, USD, EUR…" value="${esc(this.f.currency ?? h.currency)}"></label><b>Our fifteen minutes together</b>${chips('day', DAYS.map((d, i) => [i, d.slice(0, 3)]), this.f.day ?? h.day, 'Which day')}`; }
   saveHome() { const h = this.s.home || { currency: '', day: 0 }, d = { currency: (this.f.currency ?? h.currency).trim().toUpperCase(), day: Number(this.f.day ?? h.day) }; if (this.s.home && d.currency === h.currency && d.day === h.day) return true; return this.send('home.set', d); }
   lovesPicker(who) { const now = this.f.loves ?? this.s.loves[who]; this.f.loves = now; const all = [...new Set([...LOVES[who], ...now])]; return `<div class="chips" role="group" aria-label="Interests">${all.map((x) => `<button type="button" aria-pressed="${now.includes(x)}" data-do="love:${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="inline"><label>Something else<input id="${this.me}-own" name="own" maxlength="24" autocomplete="off" value="${esc(this.f.own)}"></label>${btn('love-own', 'Add')}</div>`; }
   sheet_screens() {
@@ -416,7 +430,7 @@ export class Door {
     const s = this.s;
     return `<h2 tabindex="-1">Our family</h2><form data-do="names">${this.nameFields()}${this.homeFields()}<button class="main">Save</button></form>
     <h3>Where ${esc(s.names.little)} is now</h3><p class="quiet">You know better than a birthday does. It changes what the games ask.</p><div class="chips">${[[1, 'Colours, one thing at a time'], [2, 'Counting, two things at once'], [3, 'First letters']].map(([n, l]) => `<button type="button" aria-pressed="${s.grow === n}" data-do="grow:${n}">${l}</button>`).join('')}</div>
-    ${this.store.live ? `<h3>Add a device</h3><p>Open Kite on it and type this code within ten minutes.</p><div class="chips">${Object.keys(MEMBERS).map((m) => btn('code:' + m, esc(s.names[m]))).join('')}</div>${this.f.code ? `<p class="code">${esc(this.f.code)}</p>` : ''}<h3>Devices</h3><ul class="list plain">${(this.f.devices || []).map((d) => `<li><div><span>${esc(d.name)}</span><p>${esc(s.names[d.member])}</p></div>${btn('unpair:' + d.id, 'Remove')}</li>`).join('')}</ul><h3>Siri and automations</h3><p>Make a button for the iPhone Shortcuts app, then say “Hey Siri, pit stop” with your hands full, or let it run at a set time.</p>${this.f.key ? `<ol class="plainol"><li>In Shortcuts, tap +, add <b>Get Contents of URL</b>.</li><li>Paste one of these and set Method to <b>POST</b>.</li><li>Name it “Pit stop”, “Leaving in five” or “Bedtime”.</li></ol><div class="row">${[['go', 'Leaving'], ['pit', 'Pit stop'], ['bed', 'Bedtime']].map(([k, l]) => btn('copy:' + k, `Copy ${l}`)).join('')}</div><p class="quiet">Whoever has the address can press the button, and nothing else. A new button switches the old one off.</p>` : btn('button', 'Make my button')}<p><a href="/api/export">Download everything you can see</a></p>` : ''}`;
+    ${this.store.live ? `<h3 id="connect">Add a device</h3><p>1. On the other device, open <b>${esc(location.host)}</b> in Safari, then Share, Add to Home Screen, and open it from there.<br>2. Tap whose device it is here, and type the code there within ten minutes.</p><div class="chips">${Object.keys(MEMBERS).map((m) => btn('code:' + m, esc(s.names[m]))).join('')}</div>${this.f.code ? `<p class="code">${esc(this.f.code)}</p>` : ''}<h3>Devices</h3><ul class="list plain">${(this.f.devices || []).map((d) => `<li><div><span>${esc(d.name)}</span><p>${esc(s.names[d.member])}</p></div>${btn('unpair:' + d.id, 'Remove')}</li>`).join('')}</ul><h3>Siri and automations</h3><p>Make a button for the iPhone Shortcuts app, then say “Hey Siri, pit stop” with your hands full, or let it run at a set time.</p>${this.f.key ? `<ol class="plainol"><li>In Shortcuts, tap +, add <b>Get Contents of URL</b>.</li><li>Paste one of these and set Method to <b>POST</b>.</li><li>Name it “Pit stop”, “Leaving in five” or “Bedtime”.</li></ol><div class="row">${[['go', 'Leaving'], ['pit', 'Pit stop'], ['bed', 'Bedtime']].map(([k, l]) => btn('copy:' + k, `Copy ${l}`)).join('')}</div><p class="quiet">Whoever has the address can press the button, and nothing else. A new button switches the old one off.</p>` : btn('button', 'Make my button')}<p><a href="/api/export">Download everything you can see</a></p>` : ''}`;
   }
 
   // ---------- what the buttons do ----------
@@ -487,8 +501,9 @@ export class Door {
       welcome: () => { for (const m of Object.keys(MEMBERS)) { const v = (f['n-' + m] ?? this.s.names[m]).trim(); if (v !== this.s.names[m] && !this.send('member.named', { member: m, name: v })) return; } if (this.saveHome()) { clear('n-p1', 'n-p2', 'n-big', 'n-little', 'currency', 'day'); this.close(); this.flyIn(); } },
       buy: () => { if (this.send('money.asked', { jar: f.jar, amount: amount('cost'), what: f.what || '', ...(f.skin ? { skin: true } : {}) })) { clear('what', 'cost', 'skin'); document.activeElement?.blur(); this.draw(); this.say('Asked.'); } },
       names: () => { for (const m of Object.keys(MEMBERS)) { const v = (f['n-' + m] ?? this.s.names[m]).trim(); if (v !== this.s.names[m] && !this.send('member.named', { member: m, name: v })) return; clear('n-' + m); } if (this.saveHome()) { clear('currency', 'day'); this.close(); } },
+      connect: () => { this.run('settings'); this.root.querySelector('#connect')?.scrollIntoView({ block: 'start' }); },
       settings: () => { clear('code'); this.open('settings'); if (this.store.live) this.devices(); },
-      code: async () => { try { const { code } = await api('POST', '/api/pair-code', { member: arg }); f.code = code.slice(0, 4) + ' ' + code.slice(4); this.draw(); } catch (e) { this.say(e.message); } },
+      code: async () => { try { const { code } = await api('POST', '/api/pair-code', { member: arg }); f.code = code.slice(0, 4) + ' ' + code.slice(4); this.draw(); this.root.querySelector('.code')?.scrollIntoView({ block: 'center' }); } catch (e) { this.say(e.message); } },
       button: async () => { try { f.key = (await api('POST', '/api/button', {})).key; this.draw(); } catch (e) { this.say(e.message); } },
       copy: async () => { try { await navigator.clipboard.writeText(`${location.origin}/api/press/${arg}/${f.key}`); this.say('Copied. Paste it in Shortcuts.'); } catch { this.say('Copying did not work here. Try in Safari.'); } },
       unpair: async () => { try { await api('POST', '/api/devices/remove', { id: arg }); this.devices(); } catch (e) { this.say(e.message); } },

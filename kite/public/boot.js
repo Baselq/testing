@@ -6,6 +6,9 @@ navigator.storage?.persist?.();
 const start = (me) => { document.documentElement.classList.add('ready'); const store = new LiveStore(me), door = new Door(root, store, me.member);
   // Ask for names or a look only once we know the family has not chosen them already.
   const off = store.subscribe(() => { if (store.synced) { off(); setTimeout(() => door.firstRun()); } }); };
+// iOS can leave the page pushed up after the keyboard goes, with an empty band under the tabs. Put it back.
+const settle = () => setTimeout(() => { if (!document.activeElement?.matches('input,textarea')) scrollTo(0, 0); }, 120);
+addEventListener('focusout', settle); window.visualViewport?.addEventListener('resize', settle);
 const known = () => { try { return JSON.parse(localStorage.getItem('kite.me')); } catch { return null; } };
 
 function pairing(msg = '') {
@@ -16,7 +19,7 @@ function pairing(msg = '') {
     e.preventDefault();
     try {
       await api('POST', first ? '/api/claim' : '/api/pair', { code: root.querySelector('input').value, device: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad|Mac/.test(navigator.userAgent) ? 'iPad or Mac' : 'Device' });
-      history.replaceState(null, '', '/'); await enter();
+      document.activeElement?.blur(); history.replaceState(null, '', '/'); await enter(); settle();
     } catch (err) { root.querySelector('[role=alert]').textContent = err.message; }
   };
 }
