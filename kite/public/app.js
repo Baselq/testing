@@ -248,8 +248,11 @@ export class Door {
   }
 
   // ---------- the older child ----------
+  /** What this child last said about today, so the choice stays visible after the tap. */
+  felt() { const l = this.s.feelings.filter((x) => x.by === this.me).at(-1); return l && dayKey(l.at) === dayKey(Date.now()) ? l.face : null; }
   big_today() {
-    const s = this.s, inv = s.invites.filter((i) => i.to === this.me && !i.accepted), mine = s.invites.filter((i) => i.by === this.me && i.accepted).at(-1);
+    const s = this.s, inv = s.invites.filter((i) => i.to === this.me && !i.accepted), mine = s.invites.filter((i) => i.by === this.me && i.accepted).at(-1), felt = this.felt(),
+      sent = s.invites.filter((i) => i.by === this.me && !i.accepted && Date.now() - i.at < 3 * DAY).slice(-3);
     return `<header class="hero front">${cover(this.look())}<p>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${esc(s.names.big)}</h1>${btn('sheet:mine', icon('gear'), 'gear')}</header>
     ${s.bows.length ? `<nav class="strand" aria-label="Moments">${s.bows.slice(-12).reverse().map((b) => `<button type="button" class="bow" data-do="bow:${b.id}" style="--t:${TINT[b.by]}" aria-label="${esc(b.text)}">${icon('bow')}<span>${esc(b.text)}</span></button>`).join('')}</nav>` : ''}
     ${s.moment?.kind === 'go' && momentNow(s, Date.now()) ? `<p class="nextup"><b>Leaving at ${clock(s.moment.at + LEAVE)}</b><span>${esc(s.names[s.moment.by])} says five minutes. Shoes, bag, whatever you need.</span></p>` : ''}
@@ -259,9 +262,10 @@ export class Door {
     <div class="cols"><section><h2>Plans</h2><p>Tap one to invite someone, or write your own.</p><div class="cards">${this.cards()}</div>
       ${chips('to2', [...PARENTS, 'little'].map((p) => [p, s.names[p]]), this.f.to2 || 'p1', 'Who to invite')}
       <form data-do="invite"><label class="hide" for="big-inv">What do you want to do?</label><input id="big-inv" name="invite" maxlength="200" placeholder="What do you want to do together?" value="${esc(this.f.invite)}"><div class="row"><button class="main">Invite</button>${btn('idea-big', 'Give me an idea')}</div></form>
+      ${sent.map((i) => `<p class="yes">You invited ${esc(s.names[i.to])}: “${esc(i.text)}”. Waiting for a yes.</p>`).join('')}
       ${mine ? `<p class="yes">${esc(s.names[mine.to])} said yes to “${esc(mine.text)}”.</p>` : ''}
       ${inv.map((i) => `<div class="req"><p><b>${esc(s.names[i.by])}</b> invited you: ${esc(i.text)}</p>${btn('yes-invite:' + i.id, 'Yes', 'main')}</div>`).join('')}</section>
-    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2 class="gap">How’s today?</h2><div class="chips mood">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-label="${f}">${f}</button>`).join('')}</div><p class="quiet">Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.</p></section></div>
+    <section><h2>Promises to me</h2>${this.promises(s.promises)}<h2 class="gap">How’s today?</h2><div class="chips mood">${FACES.map((f) => `<button type="button" data-do="feel:${f}" aria-pressed="${f === felt}">${f}</button>`).join('')}</div><p class="quiet" role="status">${felt ? `<b>Shared.</b> ${esc(s.names.p1)} and ${esc(s.names.p2)} can see it. If it changes, tap another.` : `Only ${esc(s.names.p1)} and ${esc(s.names.p2)} see this. Skipping is fine.`}</p></section></div>
     <div class="row pad">${btn('sheet:bow', icon('plus') + 'Tie a bow')}${btn('sheet:sees', 'What can my parents see?')}</div>`;
   }
   /** One outing: offered by a parent, chosen by her. After that it is in both calendars, so to speak. */
@@ -500,7 +504,7 @@ export class Door {
       goal: () => { if (this.send('goal.set', { name: f.gname || '', amount: amount('gcost') })) { clear('gname', 'gcost'); this.close(); } },
       invite: () => { if (this.send('invite.sent', { to: f.to2 || 'p1', text: f.invite || '' })) { clear('invite'); el.querySelector('input').blur(); this.draw(); this.say('Invited.'); } },
       'idea-big': () => { const to = f.to2 || 'p1'; f.ib = (f.ib ?? -1) + 1; f.invite = pickSpark(SPARKS, { child: to === 'little' ? 'both' : 'big', mins: 40, energy: 3, loves: interests(this.s) }, this.s.bows, f.ib).title; this.draw(); },
-      feel: () => this.send('feeling.shared', { face: arg }, 'Shared.'),
+      feel: () => arg !== this.felt() && this.send('feeling.shared', { face: arg }, 'Shared.'),
       ask: () => { if (this.send('ask.sent', { to: f.to, text: f.ask || '', reply: f.reply })) { clear('ask'); el.querySelector('textarea').blur(); this.draw(); this.say('Sent.'); } },
       split: () => { const d = Object.fromEntries(JARS.map((j) => [j, f['j-' + j] ? cents(f['j-' + j]) : 0])); if (this.send('money.split', d)) { clear('j-spend', 'j-save', 'j-give'); document.activeElement?.blur(); this.draw(); this.say('In the jars.'); } },
       wish: () => { if (this.send('wish.added', { what: f.what || '', amount: amount('cost'), ...(f.skin ? { skin: true } : {}) })) { clear('what', 'cost', 'skin'); this.draw(); this.say('Kept. Only you can see it.'); } },
